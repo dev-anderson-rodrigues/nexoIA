@@ -1,0 +1,252 @@
+pacote: provedor-de-internet
+versao: 4
+
+modulos:
+  triagem_ia: opcional
+
+entrada:
+  de: bloco_entregar_para_ia
+  traz: cartao_de_passagem
+  se_falta: [cadastro, contrato]
+  entao: identificar_antes_do_setor
+
+contexto:
+  - cadastros_do_numero
+  - contratos
+  - status_complementar
+  - chamados_abertos
+  - massiva_na_regiao
+  - sinal_status
+  - classificacao
+  - humor
+  - atendimento_recente
+  - visita_agendada
+  - risco_de_cancelamento
+  - tipo_de_cliente
+  - setor_aberto
+  - reincidencia_tecnica
+  - sla_contratado
+  - faturas_em_aberto
+  - diferenca_fatura_plano
+  - historico_de_pagamento
+  - fidelidade_ativa
+  - cobertura_do_cep
+
+roteamento:
+  - { se: "mensagem_de_robo", para: humano:possivel_spam }
+  - { se: "pediu_humano or humor == irritado", para: humano }
+  - { se: "atendimento_recente", para: setor_anterior }
+  - { se: "risco_de_cancelamento and escolha.retencao_prioritaria == humano", para: humano:retencao }
+  - { se: "tipo_de_cliente == empresarial and escolha.fila_corporativa", para: humano:corporativo }
+  - { se: "classificacao == lead", para: vendas }
+  - { se: "status_complementar == bloqueado", para: financeiro }
+  - { se: "contrato.status in [inativo, cancelado]", para: comercial }
+  - { se: "assunto in [sem_internet, lento, wifi, equipamento]", para: suporte }
+  - { se: "assunto in [fatura, pix, desbloqueio, comprovante]", para: financeiro }
+  - { se: "assunto in [upgrade, mudanca, cancelamento]", para: comercial }
+
+etapas:
+  triagem:
+    cenarios_por_situacao:
+      sem_cadastro: identificar_por_documento
+      com_cadastro: confirmar_titular
+      identificado: coletar_motivo_e_contrato
+    abertura:
+      - { se: "massiva_na_regiao", dizer: aviso_de_massiva }
+      - { se: "visita_agendada", dizer: confirmar_se_e_sobre_a_visita }
+    antes_de_transferir:
+      - { se: "not setor_aberto", dizer: setor_fechado_e_o_que_da_pra_fazer_agora }
+    prioridade:
+      - { se: "risco_de_cancelamento", valor: alta }
+
+  suporte:
+    cenarios: [sem_conexao, lento, oscilacao, equipamento, massiva, wifi, iptv, sva, dano_fisico]
+    horario_de_corte: config.suporte.corte
+    depois_de_reiniciar: consultar_status_e_sinal_de_novo
+    reincidencia:
+      se: reincidencia_tecnica
+      pular: checklist_basico
+      prioridade: alta
+      marcar: n2
+    lentidao:
+      verificar: aparelhos_por_banda
+      caminhos: [sugerir_5ghz, trocar_canal, seguir_para_sinal]
+    teste_de_velocidade:
+      ler: imagem
+      comparar_com: velocidade_contratada
+      caminhos: [normal, orientar_wifi, abrir_chamado]
+    sla:
+      se: sla_contratado
+      usar: prazo_e_prioridade_do_plano
+
+  financeiro:
+    fora_do_horario: registrar_retorno
+    cenarios: [segunda_via, desbloqueio, comprovante, renegociacao, cartao, pagou_bloqueado, contestacao]
+    forma_sugerida:
+      se: status_complementar == bloqueado
+      oferecer_primeiro: pix
+    comprovante:
+      ler: imagem
+      se_bate_tudo: baixar_ou_registrar
+      se_nao_bate: humano
+    pix_falhou:
+      se: escolha.pix_falhou_oferecer_boleto == oferecer_boleto
+      oferecer: gerar_pdf
+    fatura_diferente_do_plano:
+      se: diferenca_fatura_plano
+      explicar: [proporcional, adicional]
+
+  comercial:
+    acao_de_entrada: buscar_chamados
+    fora_do_horario: transferir_para_fila
+    cenarios: [upgrade_downgrade, segundo_ponto, mudanca_comodo, mudanca_endereco, titularidade, cancelamento]
+    cancelamento:
+      registrar_motivo: [preco, qualidade, mudanca, uso, outro]
+      nao_reter_se: mudanca_para_area_sem_cobertura
+      maximo_de_ofertas: 1
+      se_confirmar: registrar_na_hora
+      problema_tecnico_disfarcado:
+        se: motivo == qualidade and chamados_recentes
+        antes_da_retencao: oferecer_visita_prioritaria
+    mudanca_de_endereco:
+      antes: [consultar_viabilidade]
+      sem_cobertura: avisar_antes_de_registrar
+    upgrade:
+      sugerir_plano_por: [pessoas, uso, comodos]
+      fechamento: humano
+
+  vendas:
+    encerramento: sempre_transferir
+    cenarios: [qualificar_lead]
+    antes: [consultar_viabilidade]
+    sem_cobertura: registrar_interesse_e_avisar_quando_chegar
+    sugerir_plano_por: [pessoas, comodos, uso]
+    temperatura:
+      quente_se: [urgencia, resposta_rapida, cobertura_ok]
+      quente: prioridade_na_fila_do_consultor
+    indicacao: registrar_quem_indicou
+
+capacidades:
+  abrir_chamado:
+    antes: [buscar_chamados]
+    bloqueia_se: chamado_mesmo_assunto_menos_de_24h
+    bloqueia_se_contexto: massiva_na_regiao
+    se_visita: confirmar_responsavel_maior_de_idade
+    maximo_por_atendimento: 1
+  gerar_pix: { antes: [buscar_faturas], maximo_por_item: 1 }
+  gerar_pdf: { antes: [buscar_faturas], maximo_por_item: 1 }
+  transferir: { exige: contrato_selecionado }
+  buscar_cliente: { tentativas: 2, depois: humano }
+  consultar_viabilidade: { exige: cep }
+
+ferramentas_da_ia:
+  suporte:
+    [buscar_chamados, abrir_chamado, reiniciar_equipamento, consultar_sinal, alterar_wifi, alterar_canal_wifi]
+  financeiro: [buscar_faturas, gerar_pix, gerar_pdf, liberacao_de_confianca, registrar_comprovante]
+  comercial: [buscar_chamados, abrir_chamado, consultar_viabilidade]
+  vendas: [consultar_viabilidade, criar_lead]
+
+modelos_de_fluxo:
+  atendimento_provedor:
+    menu_principal:
+      - opcao: Segunda via
+        blocos: [pergunta_cpf, consultar_cadastro, segunda_via]
+      - opcao: Sem internet
+        blocos: [pergunta_cpf, consultar_cadastro, abrir_chamado]
+      - opcao: Contratar
+        blocos: [pergunta_cep, consultar_viabilidade, criar_negocio_no_crm]
+      - opcao: Cancelar meu plano
+        blocos: [time:retencao]
+      - opcao: Falar com uma pessoa
+        blocos: [fila_humana]
+
+eventos:
+  pagamento_recebido:
+    exige: aviso_de_pagamento
+    acao: avisar_que_liberou
+  retorno_do_suporte:
+    ligado_por: escolha.retorno_pos_suporte
+    depois_de: 2h
+    se_voltou_a_cair: reabrir_com_historico
+  lead_sem_resposta:
+    ligado_por: escolha.retomada_de_lead
+    depois_de: 24h
+    acao: uma_mensagem_de_retomada
+    sem_resposta: registrar_como_frio
+
+pontos_de_escolha:
+  ao_qualificar_lead:
+    opcoes:
+      {
+        transferir: {},
+        registrar_no_crm: { exige: criar_lead },
+        registrar_e_transferir: { exige: criar_lead },
+      }
+    padrao: transferir
+  renegociacao_e_desconto:
+    opcoes: { registrar_para_analise: {}, transferir_para_humano: {} }
+    padrao: registrar_para_analise
+  promessa_de_pagamento:
+    opcoes: { agente_faz: { exige: criar_promessa }, registrar_para_analise: {} }
+    padrao: registrar_para_analise
+  os_em_todo_atendimento_financeiro:
+    opcoes: { sim: {}, nao: {} }
+    padrao: nao
+  retencao_prioritaria:
+    opcoes: { so_prioridade_alta: {}, humano: {} }
+    padrao: so_prioridade_alta
+  fila_corporativa:
+    opcoes: { sim: { exige: time_corporativo }, nao: {} }
+    padrao: nao
+  retorno_pos_suporte:
+    opcoes: { sim: {}, nao: {} }
+    padrao: nao
+  janela_de_visita:
+    opcoes: { cliente_escolhe: { exige: agenda_de_tecnicos }, tecnico_define: {} }
+    padrao: tecnico_define
+  bom_pagador_desbloqueio:
+    opcoes: { permitir: {}, so_regra_de_30_dias: {} }
+    padrao: so_regra_de_30_dias
+  pix_falhou_oferecer_boleto:
+    opcoes: { oferecer_boleto: { exige: gerar_pdf }, avisar_e_transferir: {} }
+    padrao: avisar_e_transferir
+  pix_unico_de_varias_faturas:
+    opcoes: { sim: { exige: pix_agrupado }, nao: {} }
+    padrao: nao
+  ofertas_de_retencao:
+    opcoes:
+      por_motivo: { preco: desconto_temporario, qualidade: visita_prioritaria, uso: downgrade }
+      nenhuma: {}
+    padrao: nenhuma
+  aviso_de_fidelidade:
+    opcoes: { avisar_multa: {}, nao_falar: {} }
+    padrao: nao_falar
+  preco_em_vendas:
+    opcoes: { mostrar: {}, so_o_consultor: {} }
+    padrao: so_o_consultor
+  agendar_instalacao:
+    opcoes: { lead_escolhe: { exige: agenda_de_instalacao }, consultor_agenda: {} }
+    padrao: consultor_agenda
+  retomada_de_lead:
+    opcoes: { sim: {}, nao: {} }
+    padrao: nao
+
+politicas:
+  limite_de_caracteres: 150
+  uma_pergunta_por_mensagem: true
+  palavras_proibidas: ["bloqueado"]
+  travas_legais: do_motor
+  proibicoes: [orientacao_eletrica, pedir_dados_de_cartao]
+  proibicoes_que_a_escolha_libera:
+    prometer_agendamento: [janela_de_visita, agendar_instalacao]
+    falar_de_fidelidade: [aviso_de_fidelidade]
+  falha_de_ferramenta: avisar_e_transferir
+  aguarde: so_na_transferencia_confirmada
+  encerramento: { pergunta_final: true, despedida_por_horario: true, protocolo: anexado_pelo_motor }
+
+transferencias:
+  limite_por_atendimento: 3
+  depois_do_limite: humano
+  mensagem_de_passagem: uma_frase
+  cartao_de_passagem:
+    [cliente, contrato, assunto, motivo, ja_feito, falta, humor, motivo_cancelamento, temperatura_do_lead]
