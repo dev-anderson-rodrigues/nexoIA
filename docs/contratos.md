@@ -21,11 +21,11 @@ Os dados de exemplo usados pela simulação ficam em `@nexoia/contratos/exemplos
 | -------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | Prefixo        | Toda rota começa com `/v1`. Mudança incompatível cria `/v2`, a anterior continua até o painel migrar.                       |
 | Formato        | JSON em UTF-8. Datas em ISO 8601 com fuso (`2026-12-18T13:02:00.000Z`). Dinheiro em centavos, inteiro.                      |
-| Autenticação   | `Authorization: Bearer <token>`. O token diz o papel: `operador` (dono do produto) ou `empresa` (uma empresa só).           |
+| Autenticação   | HTTP: `Authorization: Bearer <token>`. WebSocket: subprotocolo (veja Tempo real). O token diz o papel: `operador` ou `empresa`. |
 | Isolamento     | Com papel `empresa`, o servidor filtra tudo pela empresa do token. Pedir outra empresa devolve 404, nunca os dados.         |
 | Campos ocultos | Para o papel `empresa`, `custo` vem `null` e `modelo` dos atendimentos vem `null`. O filtro é no servidor.                 |
-| Paginação      | Por cursor opaco: `?limite=50&cursor=<valor>`. `limite` vai de 1 a 100, padrão 50. `proximoCursor: null` é a última página. |
-| Idempotência   | Toda escrita exige `Idempotency-Key`. A mesma chave devolve a mesma resposta, sem repetir o efeito.                         |
+| Paginação      | Por cursor opaco, gerado pela posição do último item (não por número de página). `limite` de 1 a 100, padrão 50. `proximoCursor: null` é a última página. Cursor que o servidor não reconhece é 400. |
+| Idempotência   | Toda escrita exige `Idempotency-Key`. A mesma chave com o mesmo corpo devolve a mesma resposta, sem repetir o efeito. Detalhes em `PUT /v1/configuracao`. |
 
 ### Erro padrão
 
@@ -35,16 +35,19 @@ Todo erro usa o mesmo corpo, schema `erroApi`:
 { "codigo": "versao_desatualizada", "mensagem": "A configuração mudou desde que você abriu.", "detalhes": {} }
 ```
 
-| Status | Código                   | Quando                                                     |
-| ------ | ------------------------ | ---------------------------------------------------------- |
-| 400    | `chave_ausente`          | Escrita sem `Idempotency-Key`                              |
+| Status | Código                    | Quando                                                                  |
+| ------ | ------------------------- | ----------------------------------------------------------------------- |
+| 400    | `consulta_invalida`       | Parâmetro de consulta fora do schema ou cursor inválido                 |
+| 400    | `chave_ausente`           | Escrita sem `Idempotency-Key`                                           |
 | 401    | `nao_autenticado`        | Token ausente ou expirado                                  |
 | 403    | `sem_permissao`          | Papel `empresa` numa rota de operador                      |
 | 404    | `empresa_nao_encontrada` | Empresa não existe ou não pertence ao token                |
 | 409    | `versao_desatualizada`   | `versaoBase` diferente da versão atual                     |
+| 409    | `requisicao_em_andamento` | Outra requisição com a mesma chave ainda está sendo processada        |
 | 422    | `configuracao_invalida`  | Corpo fora do schema; `detalhes.problemas` lista os campos |
+| 422    | `chave_reutilizada`       | A chave já foi usada com um corpo diferente                           |
 
-`mensagem` aparece para a pessoa, então vai em português e diz o que fazer. `codigo` é o que o código usa para decidir.
+`mensagem` aparece para a pessoa, então vai em português e diz o que fazer. `codigo` é o que o código usa para decidir. A lista fica em `codigosDeErro`.
 
 ## Rotas
 
@@ -54,10 +57,13 @@ Papel: operador. Schema: `panoramaOperador`.
 
 Visão de todas as empresas: quantos atendimentos em cada estado, resolvidos no dia, custo de IA e webhooks repetidos.
 
+`empresas` traz no máximo 50 (`limiteEmpresasNoPanorama`), as com mais atendimentos ativos. `totalEmpresas` diz quantas existem; a lista completa vem de `GET /v1/operacao/empresas`. Contagens, resolvidos e custo somam todas as empresas, não só as 50.
+
 ```json
 {
   "geradoEm": "2026-12-18T13:02:00.000Z",
   "empresas": [{ "id": "vale-fibra", "nome": "Vale Fibra", "ramo": "Provedor", "iaLigada": true, "ativos": 8 }],
+  "totalEmpresas": 5,
   "contagens": { "fila": 1, "triagem": 3, "atendimento": 24, "humano": 1, "resolvido": 120 },
   "resolvidosHoje": 419,
   "custo": { "centavos": 548, "tokens": 84000 },
@@ -67,11 +73,17 @@ Visão de todas as empresas: quantos atendimentos em cada estado, resolvidos no 
 
 `ativos` conta tudo que não está `resolvido`.
 
+### `GET /v1/operacao/empresas`
+
+Papel: operador. Consulta: `filtroEmpresas` (`busca`, `limite`, `cursor`). Resposta: `paginaEmpresas`.
+
+Todas as empresas em ordem alfabética, por página. Serve para achar uma empresa que não está entre as 50 do panorama.
+
 ### `GET /v1/operacao/empresas/:empresaId`
 
 Papel: operador ou a própria empresa. Schema: `panoramaEmpresa`.
 
-Setores da empresa com as atendentes de cada um. `carga` é quantas conversas a atendente tem agora e `capacidade` o máximo.
+Setores da empresa com as atendentes de cada um. `carga` é quantas conversas a atendente tem agora e `capacidade` o máximo. Todos os números são só dessa empresa. `resolvidosSemHumanoPct` é a parte dos atendimentos encerrados no dia que não passou por uma pessoa.
 
 ```json
 {
@@ -120,22 +132,30 @@ Ordem: mais novos primeiro (`criadoEm` decrescente, depois `id`).
       "estado": "atendimento",
       "atendente": { "id": "a1", "nome": "Lara" },
       "modelo": "gemini-flash",
+      "versao": 3,
       "criadoEm": "2026-12-18T13:00:00.000Z",
       "atualizadoEm": "2026-12-18T13:02:00.000Z"
     }
   ],
-  "proximoCursor": "eyJ0IjoiMjAyNi0xMi0xOFQxMzowMDowMFoiLCJpZCI6IkFULTQ4MTEifQ",
+  "proximoCursor": "JTVCJTIyMjAyNi0xMi0xOFQxMzowMDowMC4wMDBaJTIyJTJDJTIyQVQtNDgxMSUyMiU1RA",
   "total": 312
 }
 ```
 
-`setorId` é `null` enquanto a triagem não decidiu. `atendente` é `null` na fila, na triagem, com humano e depois de resolvido.
+`setorId` é `null` enquanto a triagem não decidiu. `atendente` é `null` na fila, na triagem, com humano e depois de resolvido. `versao` começa em 1 e sobe a cada mudança do atendimento; é por ela que se sabe qual de duas cópias é a mais nova.
+
+O cursor marca o último item entregue (`criadoEm` e `id`), então atendimentos que chegam entre uma página e outra não empurram itens repetidos para a página seguinte.
 
 ### `GET /v1/configuracao`
 
 Papel: operador. Schema: `configuracaoVersionada`.
 
-Configuração do produto, a que vale para todas as empresas, com a versão atual.
+Configuração do produto, a que vale para todas as empresas, com a versão atual. A resposta tem duas partes:
+
+- `configuracao`: o que se edita e volta inteiro no `PUT`;
+- `uso`: números calculados pelo servidor, só para leitura (status de cada provedor, quantos agentes usam cada ferramenta, quantas empresas usam cada pacote). O `PUT` não aceita esses campos.
+
+Trecho com um provedor e um modelo (o exemplo completo, válido no schema, está em `configuracaoExemplo`):
 
 ```json
 {
@@ -143,19 +163,34 @@ Configuração do produto, a que vale para todas as empresas, com a versão atua
   "salvaEm": "2026-12-18T12:42:00.000Z",
   "salvaPor": "Anderson Rodrigues",
   "configuracao": {
-    "provedores": [],
-    "modelos": [],
-    "politica": { "triagem": "gemini-flash", "padrao": "gemini-flash", "sensivel": "claude-sonnet", "resumo": "gemini-flash" },
-    "gatilhosSensiveis": [],
+    "provedores": [{ "id": "google", "nome": "Google AI", "tipo": "google" }],
+    "modelos": [
+      {
+        "id": "gemini-flash",
+        "nome": "Gemini Flash",
+        "provedorId": "google",
+        "uso": "Triagem, resumos e volume",
+        "precoEntradaCentavos": 170,
+        "precoSaidaCentavos": 1400,
+        "disponivel": true
+      }
+    ],
+    "politica": { "triagem": "gemini-flash", "padrao": "gemini-flash", "sensivel": "gemini-flash", "resumo": "gemini-flash" },
+    "gatilhosSensiveis": ["Pedido de cancelamento"],
     "ferramentas": [],
     "pacotes": [],
     "memoria": { "janelaMeses": 6, "periodoDetalheDias": 30, "tetoTokens": 1500, "reconstruirACada": 20 },
     "limites": { "conversasPorAtendente": 3, "atendentesPorSetor": 14, "workers": 8, "tempoLimiteSegundos": 30, "novasTentativas": 3 }
+  },
+  "uso": {
+    "provedores": { "google": { "status": "ativo" } },
+    "ferramentas": {},
+    "pacotes": {}
   }
 }
 ```
 
-O exemplo completo está em `configuracaoExemplo`.
+Pacotes referenciam setores por `id` e ferramentas pelos ids do catálogo.
 
 ### `PUT /v1/configuracao`
 
@@ -165,17 +200,20 @@ Papel: operador. Corpo: `salvarConfiguracao`. Resposta: `configuracaoVersionada`
 { "versaoBase": 14, "configuracao": { "...": "configuração inteira" } }
 ```
 
-O servidor deve, nesta ordem:
+A chave vale por usuário e por rota: o servidor guarda `(usuário, rota, chave)` com um hash do corpo e a resposta. O servidor deve, nesta ordem:
 
-1. Recusar com 400 se faltar `Idempotency-Key`.
-2. Se a chave já foi usada, devolver a resposta guardada daquela chave, sem gravar nada.
-3. Validar o corpo com `salvarConfiguracao`. Fora do schema, 422 com os problemas.
-4. Comparar `versaoBase` com a versão atual dentro da mesma transação. Diferente, 409.
-5. Gravar a versão `versaoBase + 1`, guardar a resposta pela chave e devolver.
+1. Recusar com 400 `chave_ausente` se faltar `Idempotency-Key`.
+2. Procurar a chave. Se existir e já tiver resposta: mesmo hash de corpo devolve a resposta guardada, sem gravar nada; hash diferente devolve 422 `chave_reutilizada`. Se existir e ainda estiver em processamento, devolver 409 `requisicao_em_andamento`.
+3. Reservar a chave com uma restrição única no banco, para que duas requisições simultâneas com a mesma chave não passem as duas.
+4. Validar o corpo com `salvarConfiguracao`. Fora do schema, 422 `configuracao_invalida` com os problemas, e liberar a reserva.
+5. Comparar `versaoBase` com a versão atual na mesma transação. Diferente, 409 `versao_desatualizada`, e liberar a reserva.
+6. Gravar a versão `versaoBase + 1`, guardar hash e resposta na reserva e devolver.
 
 As regras do schema que o banco também precisa garantir:
 
+- ids não se repetem dentro de provedores, modelos, ferramentas e pacotes;
 - todo modelo aponta para um provedor que existe;
+- todo pacote usa ferramentas que existem;
 - toda etapa da política usa um modelo com `disponivel: true`;
 - `periodoDetalheDias` não passa da janela do resumo (`janelaMeses × 30`).
 
@@ -183,7 +221,11 @@ A configuração vai inteira em cada gravação, nunca em pedaços, para que dua
 
 ## Tempo real
 
-`WS /v1/operacao/eventos`, autenticado pelo mesmo token (na conexão, por `?token=` ou subprotocolo). Cada mensagem é um JSON que segue `eventoOperacao`.
+`WS /v1/operacao/eventos`. Cada mensagem é um JSON que segue `eventoOperacao`.
+
+**Autenticação.** O token vai no cabeçalho `Sec-WebSocket-Protocol`, como segundo valor: `nexoia.v1, <token>`. O servidor confere o token e responde aceitando só `nexoia.v1`. O token nunca vai na URL, para não aparecer em log de proxy.
+
+**Encerramento.** Se o token for inválido ou expirar, o servidor fecha com código `4401`; se o papel não puder ver aquilo, `4403` (`canalEventos.codigosDeEncerramento`). Com esses códigos o painel não tenta reconectar e mostra "desconectado". Qualquer outro fechamento leva à reconexão.
 
 Campos comuns a todo evento:
 
@@ -193,21 +235,23 @@ Campos comuns a todo evento:
 | `tipo`       | Um dos tipos abaixo                                            |
 | `empresaId`  | Empresa do evento. O papel `empresa` só recebe os da sua.     |
 | `ocorridoEm` | Quando aconteceu                                               |
-| `sequencia`  | Crescente por empresa, começando em 1                          |
+| `sequencia`  | Crescente por empresa, começando em 1. Serve para diagnóstico; a ordem de um atendimento é dada por `atendimento.versao` |
 
 | Tipo                     | Carrega                                         | Quando                                              |
 | ------------------------ | ----------------------------------------------- | --------------------------------------------------- |
 | `atendimento.criado`     | `atendimento` completo                          | Mensagem nova aceita pelo webhook                   |
 | `atendimento.atualizado` | `atendimento` completo                          | Qualquer mudança: estado, setor, atendente, modelo  |
 | `atendente.criado`       | `setorId` e `atendente`                         | Um setor ganhou uma atendente                       |
+| `atendente.atualizado`   | `setorId` e `atendente` completo                | A carga da atendente mudou                          |
 | `webhook.repetido`       | `mensagemId`                                    | Webhook descartado por idempotência                 |
 | `ia.alterada`            | `setorId` (ou `null` para a empresa), `iaLigada`, `alteradoPor` | Comando de ligar ou desligar aplicado |
 
 Garantias que o painel espera:
 
 - **Pelo menos uma vez.** O servidor pode repetir um evento; o painel descarta pelo `id`.
-- **Estado completo.** `atendimento.atualizado` traz o atendimento inteiro, não só o que mudou. Se chegar uma versão com `atualizadoEm` mais antigo que a que o painel já tem, ela é ignorada (`versaoMaisNova`).
-- **Reconexão.** Ao cair, o painel tenta de novo com espera de 0,5 s, 1 s, 2 s e assim por diante, até 15 s. Ao voltar, ele recarrega os panoramas pela API, então o servidor não precisa reenviar o que se perdeu.
+- **Estado completo.** `atendimento.atualizado` traz o atendimento inteiro, com `versao` maior que a anterior. Quem aplica eventos no estado local descarta uma cópia com `versao` menor ou igual à que já tem (`versaoMaisNova`).
+- **O que o painel faz hoje.** Na F1 o painel não aplica os eventos um a um: ao receber eventos, ele recarrega os panoramas pela API, no máximo uma vez a cada 2,5 s. A aplicação direta no cache, usando `versao`, entra com a lista de atendimentos da F2.
+- **Reconexão.** Ao cair, o painel tenta de novo com espera de cerca de 0,5 s, 1 s, 2 s e assim por diante, até 15 s, com uma variação aleatória para os painéis não voltarem todos juntos. A espera só volta ao início depois de 5 s de conexão estável. Ao voltar, o painel recarrega tudo da operação pela API, então o servidor não precisa reenviar o que se perdeu.
 - **Filtro no servidor.** Um evento de outra empresa nunca sai pelo socket de uma empresa.
 
 ## Checklist para o backend
@@ -215,8 +259,10 @@ Garantias que o painel espera:
 - [ ] Validar toda entrada com o schema da rota e toda saída antes de responder
 - [ ] Ler papel e empresa do token; nunca confiar em `empresaId` vindo do cliente no papel `empresa`
 - [ ] Esconder `custo` e `modelo` para o papel `empresa`
-- [ ] Guardar a resposta de cada `Idempotency-Key` com prazo (24 h é suficiente)
+- [ ] Guardar `(usuário, rota, chave)` com hash do corpo e resposta, por 24 h, reservando com restrição única
+- [ ] Devolver 400 `consulta_invalida` para filtro ou cursor inválido
 - [ ] Gravar configuração com checagem de `versaoBase` na mesma transação
-- [ ] Gerar `id` único e `sequencia` crescente por empresa para cada evento
+- [ ] Gerar `id` único e `sequencia` crescente por empresa para cada evento, e subir `versao` do atendimento a cada mudança
+- [ ] Ler o token do subprotocolo do WebSocket e fechar com 4401 ou 4403 quando não puder
 - [ ] Mandar `atendimento.atualizado` com o atendimento completo
 - [ ] Rodar os testes de `packages/contratos` e comparar respostas com `@nexoia/contratos/exemplos`
