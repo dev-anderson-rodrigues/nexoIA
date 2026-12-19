@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nexoIA operação ao vivo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#06090d;--panel:#0d1218;--panel2:#111820;--line:#1c2530;--line2:#283442;--ink:#e8edf2;--mut:#8b97a5;--sub:#5f6b78;--lima:#c4f25a;--ciano:#46d7e6;--ambar:#ffb547;--coral:#ff6f5e;--azul:#5b95ff;--menta:#5ef2b0}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Geist,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+.num,code{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--lima);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 16px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0b1016,#06090d)}
+.brand{display:flex;align-items:baseline;gap:10px;margin-right:auto}
+.brand b{font-size:18px;font-weight:600;letter-spacing:-.01em}
+.brand b i{font-style:normal;color:var(--lima)}
+.brand span{color:var(--mut);font-size:13px}
+.live{display:inline-flex;align-items:center;gap:6px;color:var(--menta);font-size:12px}
+.live::before{content:"";width:7px;height:7px;border-radius:9px;background:var(--menta);box-shadow:0 0 10px var(--menta);animation:bl 1.6s infinite}
+@keyframes bl{50%{opacity:.35}}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;padding:2px;background:var(--panel)}
+.seg button{height:34px;padding:0 12px;border:0;border-radius:6px;background:none;color:var(--mut);cursor:pointer;font-size:13px}
+.seg button[aria-pressed=true]{background:#1b2530;color:var(--ink)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px}
+.tabs{display:flex;gap:2px}
+.tabs a{padding:6px 10px;border-radius:6px;color:var(--mut);text-decoration:none;font-size:14px}
+.tabs a[aria-current=page]{color:var(--ink);background:#151d26}
+select{height:38px;padding:0 10px;border:1px solid var(--line2);border-radius:8px;background:var(--panel);font-size:14px;max-width:260px}
+</style>
+<header>
+  <div class="brand"><b>nexo<i>IA</i></b><nav class="tabs" aria-label="Áreas"><a href="#operacao" id="tOp">Operação</a><a href="#configuracao" id="tCfg">Configuração</a></nav><span class="live" id="live">ao vivo</span></div>
+  <div class="ctl" id="opCtl">
+  <div class="seg" role="group" aria-label="Visão">
+    <button id="vOp" aria-pressed="true">Operador</button>
+    <button id="vCli" aria-pressed="false">Cliente</button>
+  </div>
+  <select id="emp" aria-label="Empresa"></select>
+  </div>
+</header>
+
+<style>
+.kpis{display:flex;gap:1px;overflow-x:auto;background:var(--line);border-bottom:1px solid var(--line);scrollbar-width:none}
+.kpi{flex:1 0 150px;padding:12px 16px;background:var(--bg)}
+.kpi small{display:block;color:var(--mut);font-size:12px}
+.kpi strong{display:block;font:500 22px/1.2 "Geist Mono",monospace;font-variant-numeric:tabular-nums;margin-top:2px}
+.kpi em{font-style:normal;font-size:12px;color:var(--sub)}
+</style>
+<div id="pgOp">
+<section class="kpis" id="kpis"></section>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:calc(100vh - 160px)}
+@media (max-width:960px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;min-height:440px;background:radial-gradient(60% 55% at 50% 45%,#0b2a3a 0%,#071722 45%,transparent 75%),radial-gradient(40% 40% at 80% 90%,#0e2b17 0%,transparent 70%),var(--bg);overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.crumb{position:absolute;left:14px;top:12px;display:flex;gap:8px;align-items:center;z-index:2}
+.crumb button{height:32px;padding:0 10px;border:1px solid var(--line2);border-radius:6px;background:#0d1218cc;cursor:pointer;font-size:13px}
+.crumb span{color:var(--mut);font-size:13px}
+.tip{position:absolute;right:14px;top:14px;color:var(--sub);font-size:12px;z-index:2}
+.dock{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:2px;padding:4px;border:1px solid var(--line2);border-radius:12px;background:#0b1016e6;backdrop-filter:blur(6px);max-width:calc(100% - 20px);overflow-x:auto;scrollbar-width:none;z-index:2}
+.dock button{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;border:0;border-radius:8px;background:none;cursor:pointer;white-space:nowrap}
+.dock button[aria-pressed=true]{background:#1b2530}
+.dock i{width:8px;height:8px;border-radius:9px;flex:none}
+.dock b{font:500 17px "Geist Mono",monospace;font-variant-numeric:tabular-nums}
+.dock span{color:var(--mut);font-size:12px}
+@media (max-width:600px){.stage{min-height:560px;padding-bottom:0}.tip{display:none}.dock{position:absolute;left:8px;right:8px;bottom:8px;transform:none;max-width:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}.dock button{flex-direction:column;justify-content:center;gap:0;height:52px;padding:0 2px}.dock i{display:none}.dock b{font-size:16px}.dock span{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}}
+</style>
+<main>
+<section class="stage" id="stage">
+  <canvas id="cv"></canvas>
+  <div class="crumb" id="crumb"></div>
+  <div class="tip" id="tip">Toque num nó para abrir</div>
+  <div class="dock" id="dock"></div>
+</section>
+
+<style>
+aside{display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--panel);max-height:calc(100vh - 160px)}
+@media (max-width:960px){aside{border-left:0;border-top:1px solid var(--line);max-height:none}}
+.ah{padding:12px 14px 10px;border-bottom:1px solid var(--line)}
+.ah h2{margin:0 0 8px;font-size:15px;font-weight:600;display:flex;justify-content:space-between;align-items:baseline}
+.ah h2 small{color:var(--mut);font-weight:400;font-size:12px}
+.ah input{width:100%;height:40px;padding:0 12px;border:1px solid var(--line2);border-radius:8px;background:var(--bg);font-size:16px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chips button{height:30px;padding:0 10px;border:1px solid var(--line2);border-radius:6px;background:none;color:var(--mut);cursor:pointer;font-size:12px}
+.chips button[aria-pressed=true]{border-color:var(--lima);color:var(--ink)}
+.list{flex:1;overflow:auto;max-height:560px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.row .t{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .m{grid-column:1;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .s{grid-row:1/3;grid-column:2;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:12px}
+.st{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:4px;background:#18212b;white-space:nowrap}
+.st::before{content:"";width:6px;height:6px;border-radius:9px;background:currentColor}
+.bar{width:64px;height:3px;border-radius:3px;background:#1c2530;overflow:hidden}
+.bar u{display:block;height:100%;background:currentColor}
+.more{padding:10px 14px;color:var(--sub);font-size:12px}
+.empty{padding:28px 14px;color:var(--mut)}
+</style>
+<aside>
+  <div class="ah">
+    <h2>Atendimentos <small id="cnt"></small></h2>
+    <input id="q" type="search" placeholder="Buscar cliente ou assunto" aria-label="Buscar atendimento">
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="list" id="list"></div>
+</aside>
+</main>
+
+<style>
+.logw{border-top:1px solid var(--line);background:#05080b}
+.logw summary{display:flex;justify-content:space-between;padding:10px 16px;cursor:pointer;color:var(--mut);font-size:13px;list-style:none}
+.logw summary::-webkit-details-marker{display:none}
+#log{margin:0;padding:0 16px 14px;max-height:220px;overflow:auto;font:12px/1.7 "Geist Mono",monospace;color:#9fb0c0;white-space:pre-wrap}
+#log b{font-weight:400}
+.foot{padding:10px 16px 20px;color:var(--sub);font-size:12px}
+</style>
+<details class="logw" open>
+  <summary><span>Log de eventos</span><span id="logc" class="num"></span></summary>
+  <pre id="log"></pre>
+</details>
+<p class="foot">Dados simulados: empresas, clientes e conversas são de exemplo. Nenhum modelo real está sendo chamado.</p>
+</div>
+<style>
+#pgCfg{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:calc(100vh - 64px)}
+#pgCfg[hidden],#pgOp[hidden]{display:none}
+@media (max-width:860px){#pgCfg{grid-template-columns:minmax(0,1fr)}}
+.snav{position:sticky;top:0;align-self:start;display:flex;flex-direction:column;gap:2px;padding:16px 12px;border-right:1px solid var(--line);height:calc(100vh - 64px)}
+.snav a{flex:none;display:flex;justify-content:space-between;padding:9px 10px;border-radius:6px;color:var(--mut);text-decoration:none;font-size:14px}
+.snav a small{color:var(--sub);font-family:"Geist Mono",monospace;font-size:12px}
+.snav a[aria-current=true]{background:#151d26;color:var(--ink)}
+.snav .ver{margin-top:auto;padding:10px;color:var(--sub);font-size:12px;line-height:1.5}
+@media (max-width:860px){.snav{position:sticky;top:0;z-index:5;flex-direction:row;overflow-x:auto;height:auto;padding:8px 12px;border-right:0;border-bottom:1px solid var(--line);background:var(--bg);scrollbar-width:none}.snav a{white-space:nowrap}.snav a small,.snav .ver{display:none}}
+.cfg{padding:20px 24px 120px;max-width:1040px}
+@media (max-width:600px){.cfg{padding:16px 14px 120px}}
+.cfg h1{margin:0 0 4px;font-size:22px;font-weight:600;letter-spacing:-.01em}
+.cfg .lead{margin:0 0 20px;color:var(--mut);max-width:62ch}
+.blk{border:1px solid var(--line);border-radius:8px;background:var(--panel);margin-bottom:20px;scroll-margin-top:72px}
+.blk>header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 16px;padding:14px 16px;border-bottom:1px solid var(--line);background:none}
+.blk h2{margin:0;font-size:16px;font-weight:600}
+.blk>header p{margin:2px 0 0;color:var(--mut);font-size:13px;flex-basis:100%}
+.blk .bd{padding:4px 16px 14px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}
+.tbl th{text-align:left;font-weight:500;color:var(--sub);font-size:12px;padding:10px 8px;border-bottom:1px solid var(--line)}
+.tbl td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .num{text-align:right;white-space:nowrap}
+@media (max-width:600px){.tbl .uso{display:none}}
+.tbl code{font-size:12px;color:var(--ciano)}
+.sub2{display:block;color:var(--mut);font-size:12px}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:4px;background:#18212b;color:var(--mut);font-size:12px;white-space:nowrap}
+.tag.w{color:var(--ambar)}.tag.r{color:var(--ciano)}.tag.b{color:var(--coral)}
+.sw{position:relative;width:38px;height:22px;flex:none;appearance:none;border-radius:22px;background:#26313d;cursor:pointer;transition:background .15s}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:16px;background:#8b97a5;transition:transform .15s,background .15s}
+.sw:checked{background:#3a4d1a}.sw:checked::after{transform:translateX(16px);background:var(--lima)}
+.pol{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,220px);gap:10px 16px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.pol:last-child{border-bottom:0}
+.pol b{font-weight:500}.pol span{display:block;color:var(--mut);font-size:12px}
+.pol select{max-width:none;width:100%}
+@media (max-width:600px){.pol{grid-template-columns:minmax(0,1fr)}}
+.chips2{display:flex;flex-wrap:wrap;gap:6px;padding:12px 0 4px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 6px 0 10px;border:1px solid var(--line2);border-radius:6px;font-size:13px}
+.chip button{width:22px;height:22px;border:0;border-radius:4px;background:none;color:var(--sub);cursor:pointer}
+.chip button:hover{background:#1b2530;color:var(--ink)}
+.add{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.add input,.fld input,.srch{height:38px;padding:0 10px;border:1px solid var(--line2);border-radius:8px;background:var(--bg);font-size:16px}
+.add input{flex:1}
+.btn{height:38px;padding:0 14px;border:1px solid var(--line2);border-radius:8px;background:#121a22;cursor:pointer;font-size:14px;white-space:nowrap}
+.btn:hover{background:#18222c}
+.btn.p{background:var(--lima);border-color:var(--lima);color:#10160a;font-weight:600}
+.btn.p:hover{background:#d2fa72}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;padding:12px 0}
+.fld label{display:block;font-size:13px;margin-bottom:6px}
+.fld input{width:100%;font-family:"Geist Mono",monospace}
+.fld small{display:block;color:var(--sub);font-size:12px;margin-top:5px}
+.fld.err input{border-color:var(--coral)}.fld.err small{color:var(--coral)}
+.pk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;padding:12px 0;border-bottom:1px solid var(--line)}
+.pk:last-child{border-bottom:0}
+.pk b{font-weight:600}.pk .m{color:var(--mut);font-size:13px}
+.pk .stg{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;padding:12px 0 4px}
+.toolbar .srch{flex:1;min-width:180px}
+.integ{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.integ:last-child{border-bottom:0}
+.ok{color:var(--menta);font-size:13px;white-space:nowrap}
+.savebar{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:12px 20px;border-top:1px solid var(--line2);background:#0a0f14f2;transform:translateY(100%);transition:transform .18s cubic-bezier(.2,0,0,1)}
+.savebar.on{transform:none}
+.savebar span{margin-right:auto;color:var(--mut);font-size:13px}
+.toast{position:fixed;left:50%;bottom:84px;z-index:30;transform:translateX(-50%);max-width:calc(100% - 24px);padding:10px 14px;border:1px solid var(--line2);border-radius:8px;background:#121a22;font-size:13px;opacity:0;pointer-events:none;transition:opacity .18s}
+.toast.on{opacity:1}
+.note{color:var(--sub);font-size:12px;padding:8px 0 0}
+</style>
+<div id="pgCfg" hidden>
+  <nav class="snav" id="snav" aria-label="Seções"></nav>
+  <div class="cfg">
+    <h1>Configuração do produto</h1>
+    <p class="lead">Vale para todas as empresas. Setores, atendentes, base de conhecimento e liga ou desliga de cada empresa são configurados no Nexohub.</p>
+
+    <section class="blk" id="c-provedores">
+      <header><h2>Provedores de modelo</h2><p>De onde vêm os modelos. Cada provedor é um adaptador atrás da mesma interface, então trocar ou somar um não muda o resto do motor.</p></header>
+      <div class="bd"><div id="provList"></div>
+        <form class="add" id="fProv"><select id="novoProv" aria-label="Tipo de provedor" style="flex:1;max-width:none"></select><button class="btn" type="submit">Adicionar provedor</button></form>
+      </div>
+    </section>
+
+    <section class="blk" id="c-modelos">
+      <header><h2>Modelos</h2><p>Quais modelos o nexoIA pode usar, por qual provedor e quanto custam. Valores de exemplo, por milhão de tokens.</p></header>
+      <div class="bd" style="overflow-x:auto"><table class="tbl"><thead><tr><th>Modelo</th><th>Provedor</th><th class="uso">Uso típico</th><th class="num">Entrada</th><th class="num">Saída</th><th>Disponível</th></tr></thead><tbody id="tbModelos"></tbody></table>
+        <form class="add" id="fMod"><input id="novoMod" placeholder="Nome do modelo, ex.: Llama 3.3 70B" aria-label="Nome do modelo"><select id="novoModProv" aria-label="Provedor do modelo" style="max-width:200px"></select><button class="btn" type="submit">Adicionar</button></form></div>
+    </section>
+
+    <section class="blk" id="c-politica">
+      <header><h2>Política padrão de modelo</h2><p>Ponto de partida de toda empresa nova. O Nexohub pode trocar por setor.</p></header>
+      <div class="bd"><div id="polList"></div>
+        <div style="padding-top:14px"><b style="font-weight:500">Sobe para o modelo de casos sensíveis quando</b><span class="sub2">A triagem marca a conversa e o setor usa o modelo mais caro só nela.</span></div>
+        <div class="chips2" id="gatilhos"></div>
+        <form class="add" id="fGat"><input id="novoGat" placeholder="Ex.: cliente pede para falar com gerente" aria-label="Novo gatilho"><button class="btn" type="submit">Adicionar</button></form>
+      </div>
+    </section>
+
+    <section class="blk" id="c-ferramentas">
+      <header><h2>Catálogo de ferramentas</h2><p>O que um agente pode fazer além de conversar. O Nexohub escolhe quais cada agente usa; ferramenta nova entra aqui por código.</p></header>
+      <div class="bd">
+        <div class="toolbar"><input class="srch" id="qTool" type="search" placeholder="Buscar ferramenta" aria-label="Buscar ferramenta"><select id="fTipo" aria-label="Tipo"><option value="">Todos os tipos</option><option>Leitura</option><option>Escrita</option></select></div>
+        <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Ferramenta</th><th>Tipo</th><th>Conector</th><th class="num">Agentes</th><th>Ativa</th></tr></thead><tbody id="tbTools"></tbody></table></div>
+        <p class="note">Toda ferramenta de escrita recebe uma chave de idempotência por atendimento e passo. Repetir a chamada devolve o mesmo resultado, sem gerar uma segunda fatura, ordem de serviço ou agendamento.</p>
+      </div>
+    </section>
+
+    <section class="blk" id="c-pacotes">
+      <header><h2>Pacotes por ramo</h2><p>Modelos iniciais opcionais. Na implantação, o Nexohub parte de um pacote ou cria os agentes do zero.</p></header>
+      <div class="bd" id="pkList"></div>
+    </section>
+
+    <section class="blk" id="c-memoria">
+      <header><h2>Memória e resumo geral</h2><p>Como o resumo geral de cada cliente é mantido. Vale para todas as empresas.</p></header>
+      <div class="bd"><div class="grid2" id="memGrid"></div></div>
+    </section>
+
+    <section class="blk" id="c-limites">
+      <header><h2>Limites técnicos</h2><p>Proteções do motor. Mudam o comportamento de todas as empresas, então altere com cuidado.</p></header>
+      <div class="bd"><div class="grid2" id="limGrid"></div></div>
+    </section>
+
+    <section class="blk" id="c-integracoes">
+      <header><h2>Integrações</h2><p>Sistemas que conversam com o nexoIA. Os provedores de modelo ficam na seção própria.</p></header>
+      <div class="bd" id="intList"></div>
+    </section>
+  </div>
+</div>
+<div class="savebar" id="savebar" role="region" aria-label="Alterações não salvas"><span id="dirtyTxt">Alterações não salvas</span><button class="btn" id="btnDesc">Descartar</button><button class="btn p" id="btnSave">Salvar alterações</button></div>
+<div class="toast" id="toast" role="status"></div>
+
+<style>
+.drawer{position:fixed;top:0;right:0;bottom:0;z-index:40;width:min(400px,100%);display:flex;flex-direction:column;border-left:1px solid var(--line2);background:var(--panel);transform:translateX(100%);transition:transform .18s cubic-bezier(.2,0,0,1)}
+.drawer.on{transform:none}
+.drawer header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:16px;border-bottom:1px solid var(--line);background:none}
+.drawer h3{margin:0;font-size:17px;font-weight:600}
+.drawer header p{margin:2px 0 0;color:var(--mut);font-size:13px}
+.drawer .x{width:36px;height:36px;border:1px solid var(--line2);border-radius:8px;background:none;cursor:pointer;font-size:18px;line-height:1}
+.drawer dl{margin:0;padding:6px 16px;overflow:auto;flex:1}
+.drawer dl div{display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+.drawer dt{color:var(--mut)}
+.drawer dd{margin:0}
+.drawer footer{padding:14px 16px;border-top:1px solid var(--line)}
+.drawer footer .btn{width:100%}
+.drawer footer small{display:block;margin-top:8px;color:var(--sub);font-size:12px}
+.scrim{position:fixed;inset:0;z-index:35;background:#0008;opacity:0;pointer-events:none;transition:opacity .18s}
+.scrim.on{opacity:1;pointer-events:auto}
+</style>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Configuração do setor" aria-hidden="true">
+  <header><div><h3 id="dTit"></h3><p id="dSub"></p></div><button class="x" id="dX" aria-label="Fechar">×</button></header>
+  <dl id="dBody"></dl>
+  <footer><button class="btn p" id="dEdit">Editar no Nexohub</button><small>A configuração deste setor pertence à empresa e é editada no Nexohub. Aqui ela aparece só para leitura.</small></footer>
+</aside>
+
+
+<script>
+{
+const C={lima:'#c4f25a',ciano:'#46d7e6',ambar:'#ffb547',coral:'#ff6f5e',azul:'#5b95ff',menta:'#5ef2b0',humano:'#e8edf2'};
+const ESTADOS=[
+  {id:'fila',nome:'Na fila',cor:'#8b97a5'},
+  {id:'triagem',nome:'Triagem',cor:C.ciano},
+  {id:'atendimento',nome:'Em atendimento',cor:C.lima},
+  {id:'humano',nome:'Com humano',cor:C.ambar},
+  {id:'resolvido',nome:'Resolvido',cor:C.menta}
+];
+const EST=Object.fromEntries(ESTADOS.map(e=>[e.id,e]));
+const EMPRESAS=[
+  {id:'vale',nome:'Vale Fibra',ramo:'Provedor',cor:C.lima,peso:5,setores:[
+    {id:'com',nome:'Comercial',cor:C.lima,assuntos:['Quer contratar plano de 600 mega','Pergunta cobertura no bairro Jardim Alvinópolis','Upgrade para 1 giga','Mudança de endereço']},
+    {id:'sup',nome:'Suporte técnico',cor:C.ciano,assuntos:['Internet caindo à noite','Roteador com luz vermelha','Wi-Fi lento no quarto','Sem conexão desde ontem']},
+    {id:'fin',nome:'Financeiro',cor:C.azul,assuntos:['Segunda via de fatura','Pagou e continua bloqueado','Quer trocar vencimento','Comprovante de Pix']},
+    {id:'ret',nome:'Retenção',cor:C.coral,assuntos:['Quer cancelar, já ligou 3 vezes','Achou proposta mais barata','Insatisfeito com o suporte'],dificil:true}
+  ]},
+  {id:'conecta',nome:'Conecta Bragança Internet',ramo:'Provedor',cor:C.ciano,peso:4,setores:[
+    {id:'com',nome:'Comercial',cor:C.lima,assuntos:['Plano empresarial com IP fixo','Quer instalar ainda esta semana','Combo internet e TV']},
+    {id:'sup',nome:'Suporte técnico',cor:C.ciano,assuntos:['Lentidão em jogos','Fibra rompida na rua','Troca de senha do Wi-Fi']},
+    {id:'fin',nome:'Financeiro',cor:C.azul,assuntos:['Fatura em duplicidade','Negociar débito','Segunda via de boleto']}
+  ]},
+  {id:'sorriso',nome:'Clínica Odonto Sorriso Pleno',ramo:'Odontologia',cor:C.azul,peso:3,setores:[
+    {id:'age',nome:'Agendamento',cor:C.lima,assuntos:['Marcar limpeza sábado','Remarcar consulta de canal','Horário com a Dra. Patrícia']},
+    {id:'orc',nome:'Orçamentos',cor:C.ambar,assuntos:['Valor de implante unitário','Parcela clareamento?','Aceita convênio Odontoprev?'],dificil:true},
+    {id:'pos',nome:'Pós-consulta',cor:C.menta,assuntos:['Dor depois da extração','Pode comer depois do clareamento?']}
+  ]},
+  {id:'pulso',nome:'Academia Pulso',ramo:'Academia',cor:C.coral,peso:3,setores:[
+    {id:'mat',nome:'Matrículas',cor:C.lima,assuntos:['Plano trimestral com desconto','Aula experimental de funcional','Plano família']},
+    {id:'cob',nome:'Cobrança',cor:C.azul,assuntos:['Cartão recusado na recorrência','Trancar matrícula por 30 dias']},
+    {id:'ava',nome:'Avaliação física',cor:C.ciano,assuntos:['Agendar bioimpedância','Resultado da avaliação']}
+  ]},
+  {id:'navalha',nome:'Barbearia Navalha de Ouro',ramo:'Barbearia',cor:C.ambar,peso:2,setores:[
+    {id:'age',nome:'Agendamento',cor:C.ambar,assuntos:['Corte e barba hoje às 18h','Horário com o Rafa no sábado']},
+    {id:'ass',nome:'Assinaturas',cor:C.lima,assuntos:['Como funciona o clube mensal','Cancelar assinatura']}
+  ]}
+];
+const NOMES=['Mariana Okamoto','José Aparecido Lima','Thaís Ribeiro','Edson Carvalho','Luana dos Santos Ferreira','Rodrigo Takeda','Cleide Moura','Wellington Souza','Bruna Albuquerque Siqueira','Ivan Petrucci','Natália Brandão','Jéssica Nogueira','Marcos Vinícius Prado','Aparecida Galvão','Heitor Mendonça','Sueli Barbosa','Fabrício Antunes','Kauã Oliveira','Rosângela Pimentel de Andrade Castro','Diego Hashimoto'];
+const ATENDENTES=['Lara','Bia','Nina','Duda','Iara','Sofia','Malu','Clara','Ana','Lívia','Júlia','Yasmin','Rita','Elis'];
+const MOD={flash:{nome:'Gemini Flash',custo:0.004},sonnet:{nome:'Claude Sonnet',custo:0.06}};
+const CAP=3,MAXAG=14;
+const $=i=>document.getElementById(i);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const hora=()=>new Date().toLocaleTimeString('pt-BR');
+let seq=4810,roteados=0,custo=0,custoCli=0,tokens=0,dup=0;
+const vistos=new Set();
+const ats=[];
+const agentes={};
+const S={papel:'op',empresa:null,filtro:null,setor:null,q:''};
+const CLIENTE='vale';
+
+function setorDe(a){return EMPRESAS.find(e=>e.id===a.emp).setores.find(s=>s.id===a.setor)}
+function chaveAg(e,s){return e+':'+s}
+function agentesDe(e,s){return agentes[chaveAg(e,s)]||(agentes[chaveAg(e,s)]=[])}
+
+function alocar(a){
+  const lista=agentesDe(a.emp,a.setor);
+  let ag=lista.find(x=>x.carga<CAP);
+  if(!ag&&lista.length<MAXAG){
+    const usados=new Set(lista.map(x=>x.nome));
+    const livres=ATENDENTES.filter(n=>!usados.has(n));
+    ag={nome:pick(livres.length?livres:ATENDENTES),carga:0,fase:Math.random()*6.28};
+    lista.push(ag);
+    log(a,`nova atendente ${ag.nome} em ${setorDe(a).nome}`);
+  }
+  if(!ag)return false;
+  ag.carga++;a.ag=ag;return true;
+}
+function liberar(a){if(a.ag){a.ag.carga--;a.ag=null}}
+
+const logs=[];
+function log(a,txt,tipo){
+  const e=EMPRESAS.find(x=>x.id===(a?a.emp:''));
+  logs.unshift({t:hora(),emp:e?e.id:null,txt:(e?`[${e.nome.split(' ')[0]}] `:'')+txt,tipo});
+  if(logs.length>400)logs.length=400;
+}
+
+function webhook(msg){
+  if(vistos.has(msg.id)){dup++;log(msg,`webhook repetido ignorado, msg ${msg.id}`,'dup');return}
+  vistos.add(msg.id);
+  const a={id:'AT-'+(++seq),msg:msg.id,emp:msg.emp,setor:null,cliente:msg.cliente,assunto:msg.assunto,alvo:msg.alvo,estado:'fila',prog:0,t:performance.now(),modelo:null,ag:null};
+  ats.unshift(a);
+  log(a,`${a.id} entrou na fila, ${a.cliente}`);
+}
+
+function novaMensagem(){
+  const tot=EMPRESAS.reduce((s,e)=>s+e.peso,0);
+  let r=Math.random()*tot,e=EMPRESAS[0];
+  for(const x of EMPRESAS){if((r-=x.peso)<0){e=x;break}}
+  const s=pick(e.setores);
+  const msg={id:'wamid.'+Math.random().toString(36).slice(2,9),emp:e.id,cliente:pick(NOMES),assunto:pick(s.assuntos),alvo:s.id};
+  webhook(msg);
+  if(Math.random()<.07)setTimeout(()=>webhook(msg),400+Math.random()*900);
+}
+
+function avancar(dt){
+  for(const a of ats){
+    if(a.estado==='fila'){
+      if(Math.random()<dt*.0009){a.estado='triagem';a.prog=0;a.modelo='flash';tokens+=900;cobrar(a,'flash')}
+    }else if(a.estado==='triagem'){
+      a.prog+=dt*.0007;
+      if(a.prog>=1){
+        a.setor=a.alvo;
+        if(!alocar(a)){a.prog=.95;continue}
+        const s=setorDe(a);
+        a.modelo=s.dificil||/cancelar|irritad|3 vezes|implante/i.test(a.assunto)?'sonnet':'flash';
+        a.estado='atendimento';a.prog=0;roteados++;
+        tokens+=a.modelo==='sonnet'?2400:1500;cobrar(a,a.modelo);
+        emitir(a,'hub',a.setor);
+        log(a,`${a.id} roteado para ${s.nome}, ${a.ag.nome} assumiu (${MOD[a.modelo].nome})`);
+      }
+    }else if(a.estado==='atendimento'){
+      a.prog+=dt*(a.modelo==='sonnet'?.00004:.00006)*(.6+Math.random()*.8);
+      if(a.prog>=1){
+        const s=setorDe(a);
+        const hum=s.dificil?.35:.1;
+        liberar(a);
+        if(Math.random()<hum){a.estado='humano';a.prog=0;emitir(a,a.setor,'humano');log(a,`${a.id} transferido para humano em ${s.nome}`,'hum')}
+        else{a.estado='resolvido';a.prog=1;a.fim=performance.now();log(a,`${a.id} resolvido pela IA`,'ok')}
+      }
+    }else if(a.estado==='humano'){
+      a.prog+=dt*.00003;
+      if(a.prog>=1){a.estado='resolvido';a.prog=1;a.fim=performance.now();log(a,`${a.id} encerrado pela equipe`,'ok')}
+    }
+  }
+  const fim=ats.filter(a=>a.estado==='resolvido');
+  if(fim.length>260){const lim=fim[fim.length-1];ats.splice(ats.indexOf(lim),1)}
+}
+function cobrar(a,m){const v=MOD[m].custo;custo+=v;if(a.emp===CLIENTE)custoCli+=v}
+
+const cv=$('cv'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+const nodes=[];let hub=null;const parts=[];const pulses=[];
+function resize(){
+  const r=cv.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);
+  W=r.width;H=r.height;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);layout();
+}
+const ro=new ResizeObserver(resize);ro.observe($('stage'));
+
+const sprites={};
+function glow(cor){
+  if(sprites[cor])return sprites[cor];
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  const rg=g.createRadialGradient(128,128,0,128,128,128);
+  rg.addColorStop(0,cor+'cc');rg.addColorStop(.25,cor+'55');rg.addColorStop(.6,cor+'14');rg.addColorStop(1,cor+'00');
+  g.fillStyle=rg;g.fillRect(0,0,256,256);return sprites[cor]=c;
+}
+
+function visEmpresa(){return S.papel==='cli'?CLIENTE:S.empresa}
+function layout(){
+  nodes.length=0;
+  const small=W<560;
+  const cx=W/2,cy=H*(small?.42:.46);
+  hub={x:cx,y:cy,r:small?16:22};
+  const e=visEmpresa();
+  let itens;
+  if(!e){
+    const ord=[...EMPRESAS].sort((a,b)=>ativos(b.id)-ativos(a.id));
+    const max=7;
+    itens=ord.slice(0,max).map(x=>({tipo:'emp',id:x.id,nome:x.nome,cor:x.cor}));
+    if(ord.length>max)itens.push({tipo:'outras',id:'outras',nome:`Outras (${ord.length-max})`,cor:'#8b97a5'});
+  }else{
+    const emp=EMPRESAS.find(x=>x.id===e);
+    itens=emp.setores.map(s=>({tipo:'setor',id:s.id,nome:s.nome,cor:s.cor}));
+    itens.push({tipo:'humano',id:'humano',nome:'Equipe humana',cor:C.humano});
+  }
+  const rx=Math.min(W*.38,small?W*.3:340),ry=Math.min(H*.32,small?H*.31:220);
+  itens.forEach((n,i)=>{
+    const ang=-Math.PI/2+i*(Math.PI*2/itens.length)+(itens.length%2?0:Math.PI/itens.length);
+    n.x=cx+Math.cos(ang)*rx;n.y=cy+Math.sin(ang)*ry;n.r=small?20:28;nodes.push(n);
+  });
+  renderCrumb();
+}
+function ativos(emp,setor){return ats.filter(a=>a.emp===emp&&(!setor||a.setor===setor)&&a.estado!=='resolvido').length}
+function noPorId(id){return id==='hub'?hub:nodes.find(n=>n.id===id)}
+function emitir(a,de,para){
+  const e=visEmpresa();
+  if(e&&a.emp!==e)return;
+  let A,B;
+  if(!e){A=hub;B=noPorId(a.emp)||noPorId('outras')}
+  else{A=noPorId(de);B=noPorId(para)}
+  if(!A||!B)return;
+  const cor=de==='hub'?(B.cor):C.ambar;
+  parts.push({a:A,b:B,t:0,cor,v:.0011+Math.random()*.0005});
+}
+
+function draw(now){
+  ctx.clearRect(0,0,W,H);
+  const e=visEmpresa();
+  ctx.lineWidth=1;
+  for(const n of nodes){
+    ctx.strokeStyle=n.cor+'26';ctx.setLineDash([2,6]);ctx.lineDashOffset=-now/60;
+    ctx.beginPath();ctx.moveTo(hub.x,hub.y);ctx.quadraticCurveTo((hub.x+n.x)/2,(hub.y+n.y)/2-30,n.x,n.y);ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.globalCompositeOperation='lighter';
+  const pul=1+Math.sin(now/600)*.08;
+  const hs=hub.r*9*pul;ctx.drawImage(glow('#9fe8ff'),hub.x-hs/2,hub.y-hs/2,hs,hs);
+  for(const n of nodes){
+    const at=n.tipo==='emp'?ativos(n.id):n.tipo==='setor'?ativos(e,n.id):n.tipo==='humano'?ats.filter(a=>a.emp===e&&a.estado==='humano').length:0;
+    n.at=at;
+    const s=n.r*(4.5+Math.min(at,12)*.35);ctx.drawImage(glow(n.cor),n.x-s/2,n.y-s/2,s,s);
+  }
+  for(const p of parts){
+    const t=p.t,mx=(p.a.x+p.b.x)/2,my=(p.a.y+p.b.y)/2-30;
+    for(let k=0;k<6;k++){
+      const tt=Math.max(0,t-k*.025),u=1-tt;
+      const x=u*u*p.a.x+2*u*tt*mx+tt*tt*p.b.x,y=u*u*p.a.y+2*u*tt*my+tt*tt*p.b.y;
+      const s=(14-k*2);ctx.globalAlpha=1-k/6;ctx.drawImage(glow(p.cor),x-s,y-s,s*2,s*2);
+    }
+  }
+  ctx.globalAlpha=1;
+  for(const q of pulses){const s=q.n.r*2+q.t*60;ctx.strokeStyle=q.n.cor;ctx.globalAlpha=1-q.t;ctx.lineWidth=2;ctx.beginPath();ctx.arc(q.n.x,q.n.y,s/2,0,7);ctx.stroke()}
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+
+  ctx.fillStyle='#eaf9ff';ctx.beginPath();ctx.arc(hub.x,hub.y,hub.r*pul,0,7);ctx.fill();
+  label(hub.x,hub.y+hub.r+16,'Triagem',`${roteados} roteados`,'#9fe8ff');
+
+  for(const n of nodes){
+    ctx.fillStyle='#0a1016';ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,7);ctx.fill();
+    ctx.strokeStyle=n.cor;ctx.lineWidth=2;ctx.globalAlpha=.9;ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,7);ctx.stroke();
+    if(n.at){ctx.lineWidth=2.5;ctx.globalAlpha=1;ctx.beginPath();const a0=now/700;ctx.arc(n.x,n.y,n.r+5,a0,a0+Math.min(5.5,.6+n.at*.35));ctx.stroke()}
+    ctx.globalAlpha=1;
+    glyph(n,now);
+    if(n.tipo==='setor')satelites(n,agentesDe(e,n.id),now);
+    if(n.tipo==='emp'){const emp=EMPRESAS.find(x=>x.id===n.id);satelites(n,emp.setores.map(s=>({carga:ativos(emp.id,s.id),fase:s.id.charCodeAt(0),cor:s.cor})),now,true)}
+    const pl=(q,u,v)=>q+' '+(q===1?u:v);const sub=n.tipo==='emp'?pl(n.at,'ativo','ativos'):n.tipo==='setor'?pl(agentesDe(e,n.id).length,'atendente','atendentes')+' · '+pl(n.at,'ativo','ativos'):n.tipo==='humano'?`${n.at} aguardando`:'';
+    const sel=S.setor===n.id;
+    label(n.x,n.y+n.r+(n.tipo==='setor'||n.tipo==='emp'?30:18),W<560?curto(n.nome):n.nome,sub,n.cor,sel);
+  }
+}
+function curto(t){return t.length>18?t.split(' ').slice(0,2).join(' '):t}
+function glyph(n,now){
+  ctx.save();ctx.translate(n.x,n.y);ctx.strokeStyle=n.cor;ctx.fillStyle=n.cor;ctx.lineWidth=1.6;
+  const r=n.r*.45;
+  if(n.tipo==='humano'){ctx.beginPath();ctx.arc(0,-r*.35,r*.38,0,7);ctx.stroke();ctx.beginPath();ctx.arc(0,r*.95,r*.8,Math.PI*1.15,Math.PI*1.85);ctx.stroke()}
+  else{
+    const k=n.tipo==='emp'?6:4,rot=now/(n.tipo==='emp'?4000:2500);
+    for(let i=0;i<k;i++){const a=rot+i*Math.PI*2/k;ctx.beginPath();ctx.ellipse(Math.cos(a)*r*.5,Math.sin(a)*r*.5,r*.55,r*.22,a,0,7);ctx.stroke()}
+    ctx.beginPath();ctx.arc(0,0,r*.18,0,7);ctx.fill();
+  }
+  ctx.restore();
+}
+function satelites(n,lista,now,fixos){
+  const show=lista.slice(0,6),R=n.r+16;
+  show.forEach((ag,i)=>{
+    const a=(fixos?0:now/5000)+i*(Math.PI*2/Math.max(show.length,1))+(ag.fase||0)*.05;
+    const x=n.x+Math.cos(a)*R,y=n.y+Math.sin(a)*R*.85;
+    const busy=ag.carga>0,cor=ag.cor||n.cor;
+    ctx.fillStyle='#0a1016';ctx.beginPath();ctx.arc(x,y,4.5,0,7);ctx.fill();
+    ctx.strokeStyle=cor;ctx.globalAlpha=busy?1:.35;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,4.5,0,7);ctx.stroke();
+    if(busy){ctx.fillStyle=cor;ctx.beginPath();ctx.arc(x,y,2,0,7);ctx.fill()}
+    ctx.globalAlpha=1;
+  });
+  if(lista.length>6){ctx.fillStyle='#8b97a5';ctx.font='500 11px "Geist Mono",monospace';ctx.textAlign='left';ctx.fillText('+'+(lista.length-6),n.x+R+6,n.y-R*.6)}
+}
+function label(x,y,t,sub,cor,sel){
+  ctx.textAlign='center';
+  ctx.font='600 12px Geist,sans-serif';
+  const w=Math.max(ctx.measureText(t).width,(ctx.font='11px Geist,sans-serif',ctx.measureText(sub).width))+18;
+  const h=sub?36:22,lx=Math.max(4,Math.min(W-w-4,x-w/2));
+  ctx.fillStyle='#0b1118e6';ctx.strokeStyle=sel?cor:cor+'55';ctx.lineWidth=1;
+  ctx.beginPath();ctx.roundRect(lx,y-12,w,h,6);ctx.fill();ctx.stroke();
+  const cxl=lx+w/2;
+  ctx.fillStyle=cor;ctx.font='600 12px Geist,sans-serif';ctx.fillText(t,cxl,y+3);
+  if(sub){ctx.fillStyle='#8b97a5';ctx.font='11px Geist,sans-serif';ctx.fillText(sub,cxl,y+18)}
+}
+
+cv.addEventListener('click',ev=>{
+  const r=cv.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;
+  const n=nodes.find(n=>Math.hypot(n.x-x,n.y-y)<n.r+22);
+  if(!n)return;
+  if(n.tipo==='emp'){S.empresa=n.id;S.setor=null;$('emp').value=n.id;layout();render()}
+  else if(n.tipo==='outras'){$('emp').focus()}
+  else if(n.tipo==='setor'){S.setor=n.id;S.filtro=null;render();abrirSetor(n.id)}
+  else if(n.tipo==='humano'){S.setor=null;S.filtro=S.filtro==='humano'?null:'humano';render()}
+});
+
+function renderCrumb(){
+  const e=visEmpresa(),emp=EMPRESAS.find(x=>x.id===e);
+  $('crumb').innerHTML=e&&S.papel==='op'?`<button id="back">Todas as empresas</button><span>${emp.nome} · ${emp.ramo}</span>`:`<span>${e?emp.nome+' · '+emp.ramo:EMPRESAS.length+' empresas ativas'}</span>`;
+  const b=$('back');if(b)b.onclick=()=>{S.empresa=null;S.setor=null;$('emp').value='';layout();render()};
+  $('tip').textContent=e?'Toque num setor para filtrar':'Toque numa empresa para abrir';
+}
+
+function escopo(){const e=visEmpresa();return ats.filter(a=>!e||a.emp===e)}
+function render(){
+  const lista=escopo(),e=visEmpresa();
+  const por=Object.fromEntries(ESTADOS.map(s=>[s.id,0]));lista.forEach(a=>por[a.estado]++);
+  const ativ=lista.filter(a=>a.estado!=='resolvido');
+  const res=lista.filter(a=>a.estado==='resolvido');
+  const k=[
+    ['Em atendimento',por.atendimento,`${por.triagem} na triagem`],
+    ['Na fila',por.fila,'aguardando triagem'],
+    ['Com humano',por.humano,'transferidos'],
+    ['Resolvidos hoje',res.length+(e?37:412),'desde 00:00'],
+  ];
+  if(S.papel==='op')k.push(['Custo de IA hoje',brl(e===CLIENTE?custoCli:custo),`${(tokens/1000).toFixed(1)}k tokens`],['Webhooks repetidos',dup,'ignorados por idempotência']);
+  else k.push(['Resolvidos sem humano',(100-Math.round(100*por.humano/Math.max(1,ativ.length+res.length)))+'%','nas últimas horas']);
+  $('kpis').innerHTML=k.map(([a,b,c])=>`<div class="kpi"><small>${a}</small><strong>${b}</strong><em>${c}</em></div>`).join('');
+  $('dock').innerHTML=ESTADOS.map(s=>`<button data-f="${s.id}" aria-pressed="${S.filtro===s.id}"><i style="background:${s.cor};box-shadow:0 0 8px ${s.cor}"></i><b>${por[s.id]}</b><span>${s.nome}</span></button>`).join('');
+  $('chips').innerHTML=[{id:null,nome:'Todos'},...ESTADOS].map(s=>`<button data-f="${s.id??''}" aria-pressed="${S.filtro===s.id}">${s.nome}${s.id?' '+por[s.id]:''}</button>`).join('')+(S.setor?`<button data-s="x" aria-pressed="true">Setor: ${setorNome(S.setor)} ✕</button>`:'');
+  let f=lista;
+  if(S.filtro)f=f.filter(a=>a.estado===S.filtro);
+  if(S.setor)f=f.filter(a=>a.setor===S.setor);
+  if(S.q){const q=S.q.toLowerCase();f=f.filter(a=>(a.cliente+' '+a.assunto+' '+a.id).toLowerCase().includes(q))}
+  const MAX=60;
+  $('cnt').textContent=`${f.length} de ${lista.length}`;
+  $('list').innerHTML=f.length?f.slice(0,MAX).map(a=>{
+    const s=EST[a.estado],st=a.setor?setorDe(a).nome:'Classificando';
+    const emp=e?'':EMPRESAS.find(x=>x.id===a.emp).nome+' · ';
+    const quem=a.ag?` · ${a.ag.nome}`:'';
+    const mod=a.modelo&&S.papel==='op'?` · ${MOD[a.modelo].nome}`:'';
+    const p=a.estado==='resolvido'?'':`<span class="bar"><u style="width:${Math.round(a.prog*100)}%"></u></span>`;
+    return `<div class="row"><span class="t" title="${a.cliente}">${a.cliente}</span><span class="m" title="${a.assunto}">${a.assunto}</span><span class="m">${emp}${st}${quem}${mod}</span><span class="s" style="color:${s.cor}"><span class="st">${s.nome}</span>${p}</span></div>`;
+  }).join('')+(f.length>MAX?`<div class="more">Mostrando os ${MAX} mais recentes. Use a busca ou os filtros para achar o resto.</div>`:''):`<div class="empty">${S.q?'Nenhum atendimento com esse termo. Tente o nome do cliente ou o número do atendimento.':'Nada nesse estado agora. Quando uma conversa chegar aqui, ela aparece nesta lista.'}</div>`;
+  const lg=logs.filter(l=>!e||l.emp===e).slice(0,80);
+  $('logc').textContent=lg.length+' eventos';
+  $('log').innerHTML=lg.map(l=>`<span style="color:#56636f">${l.t}</span>  <b style="color:${l.tipo==='dup'?C.coral:l.tipo==='hum'?C.ambar:l.tipo==='ok'?C.menta:'#9fb0c0'}">${l.txt}</b>`).join('\n');
+}
+function setorNome(id){const emp=EMPRESAS.find(x=>x.id===visEmpresa());return emp?(emp.setores.find(s=>s.id===id)||{}).nome||id:id}
+
+function opcoesEmpresa(){
+  const op=S.papel==='op';
+  $('emp').innerHTML=(op?'<option value="">Todas as empresas</option>':'')+EMPRESAS.filter(e=>op||e.id===CLIENTE).map(e=>`<option value="${e.id}">${e.nome}</option>`).join('');
+  $('emp').disabled=!op;
+  $('emp').value=op?(S.empresa||''):CLIENTE;
+}
+$('emp').onchange=ev=>{S.empresa=ev.target.value||null;S.setor=null;layout();render()};
+function papel(p){S.papel=p;S.setor=null;S.filtro=null;$('vOp').setAttribute('aria-pressed',p==='op');$('vCli').setAttribute('aria-pressed',p==='cli');opcoesEmpresa();layout();render()}
+$('vOp').onclick=()=>papel('op');$('vCli').onclick=()=>papel('cli');
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-f],[data-s]');if(!b||b.closest('canvas'))return;
+  if(b.dataset.s){S.setor=null}else{const f=b.dataset.f||null;S.filtro=S.filtro===f?null:f}
+  render();
+});
+$('q').addEventListener('input',ev=>{S.q=ev.target.value.trim();render()});
+
+for(let i=0;i<70;i++){novaMensagem();for(let j=0;j<4;j++)avancar(110)}
+opcoesEmpresa();resize();render();
+
+let last=performance.now(),acc=0,racc=0,lay=0;
+function loop(now){
+  const dt=Math.min(100,now-last);last=now;
+  acc+=dt;racc+=dt;lay+=dt;
+  if(acc>420){acc=0;if(Math.random()<.9)novaMensagem()}
+  avancar(dt);
+  for(const p of parts)p.t+=dt*p.v;
+  for(let i=parts.length-1;i>=0;i--)if(parts[i].t>=1){pulses.push({n:parts[i].b,t:0});parts.splice(i,1)}
+  for(const q of pulses)q.t+=dt/600;
+  for(let i=pulses.length-1;i>=0;i--)if(pulses[i].t>=1)pulses.splice(i,1);
+  if(lay>4000&&!visEmpresa()){lay=0;layout()}
+  draw(now);
+  if(racc>500){racc=0;render()}
+  requestAnimationFrame(loop);
+}
+const CFG0={
+  provedores:[
+    {id:'google',nome:'Google AI',tipo:'google',status:'Ativo',info:'Chave do produto no cofre. Cota diária em 18%.'},
+    {id:'anthropic',nome:'Anthropic',tipo:'anthropic',status:'Ativo',info:'Chave do produto no cofre. Cota diária em 6%.'}
+  ],
+  modelos:[
+    {id:'flash',nome:'Gemini Flash',prov:'google',uso:'Triagem, resumos e volume',ent:'R$ 1,70',sai:'R$ 14,00',ativo:true},
+    {id:'gpro',nome:'Gemini Pro',prov:'google',uso:'Reserva para contexto longo',ent:'R$ 7,00',sai:'R$ 56,00',ativo:false},
+    {id:'haiku',nome:'Claude Haiku',prov:'anthropic',uso:'Atendimento rápido com ferramentas',ent:'R$ 5,60',sai:'R$ 28,00',ativo:true},
+    {id:'sonnet',nome:'Claude Sonnet',prov:'anthropic',uso:'Retenção, orçamento e casos sensíveis',ent:'R$ 16,80',sai:'R$ 84,00',ativo:true}
+  ],
+  politica:[
+    {id:'triagem',nome:'Triagem',desc:'Classifica o assunto e escolhe o setor',modelo:'flash'},
+    {id:'padrao',nome:'Atendimento padrão',desc:'Conversas comuns de qualquer setor',modelo:'flash'},
+    {id:'sensivel',nome:'Casos sensíveis',desc:'Quando um gatilho abaixo é marcado',modelo:'sonnet'},
+    {id:'resumo',nome:'Resumo e mesclagem',desc:'Roda em segundo plano, fora da conversa',modelo:'flash'}
+  ],
+  gatilhos:['Pedido de cancelamento','3 ou mais contatos em 7 dias','Orçamento acima de R$ 1.000','Reclamação sobre atendimento anterior'],
+  ferramentas:[
+    {id:'consultar_cliente',nome:'Consultar cliente',desc:'Dados cadastrais e plano pelo CPF ou telefone',tipo:'Leitura',con:'ERP',ag:41,ativa:true},
+    {id:'consultar_faturas',nome:'Consultar faturas',desc:'Faturas em aberto, pagas e vencidas',tipo:'Leitura',con:'ERP',ag:28,ativa:true},
+    {id:'segunda_via',nome:'Enviar segunda via',desc:'Gera o boleto ou Pix e envia na conversa',tipo:'Escrita',con:'ERP',ag:27,ativa:true},
+    {id:'desbloqueio_confianca',nome:'Desbloqueio em confiança',desc:'Libera a conexão por 72 horas uma vez por mês',tipo:'Escrita',con:'ERP',ag:12,ativa:true},
+    {id:'diagnostico_conexao',nome:'Diagnóstico de conexão',desc:'Sinal da ONU, quedas e autenticação',tipo:'Leitura',con:'ERP',ag:15,ativa:true},
+    {id:'abrir_os',nome:'Abrir ordem de serviço',desc:'Cria a OS técnica com o relato do cliente',tipo:'Escrita',con:'ERP',ag:15,ativa:true},
+    {id:'consultar_agenda',nome:'Consultar agenda',desc:'Horários livres por profissional',tipo:'Leitura',con:'Agenda',ag:9,ativa:true},
+    {id:'agendar_horario',nome:'Agendar horário',desc:'Reserva e confirma na conversa',tipo:'Escrita',con:'Agenda',ag:9,ativa:true},
+    {id:'cobertura_endereco',nome:'Verificar cobertura',desc:'Viabilidade técnica por CEP e número',tipo:'Leitura',con:'ERP',ag:8,ativa:true},
+    {id:'registrar_lead',nome:'Registrar lead',desc:'Cria o negócio no CRM da empresa',tipo:'Escrita',con:'CRM',ag:6,ativa:false}
+  ],
+  pacotes:[
+    {id:'provedor',nome:'Provedor de internet',setores:['Comercial','Suporte técnico','Financeiro','Retenção'],ferr:8,emp:2},
+    {id:'odonto',nome:'Odontologia',setores:['Agendamento','Orçamentos','Pós-consulta'],ferr:3,emp:1},
+    {id:'academia',nome:'Academia',setores:['Matrículas','Cobrança','Avaliação física'],ferr:4,emp:1},
+    {id:'barbearia',nome:'Barbearia',setores:['Agendamento','Assinaturas'],ferr:3,emp:1}
+  ],
+  memoria:{janela:6,detalhe:30,teto:1500,reconstruir:20},
+  limites:{capacidade:3,maxAtendentes:14,workers:8,timeout:30,tentativas:3}
+};
+const MEMF=[
+  {k:'janela',l:'Janela do resumo geral',u:'meses',min:1,max:24,h:'Atendimentos mais antigos saem do resumo.'},
+  {k:'detalhe',l:'Período com detalhe',u:'dias',min:7,max:90,h:'Depois disso, cada atendimento vira uma linha com motivo e decisão.'},
+  {k:'teto',l:'Teto do resumo geral',u:'tokens',min:500,max:4000,h:'Passou do teto, as linhas mais antigas são compactadas primeiro.'},
+  {k:'reconstruir',l:'Reconstruir do zero a cada',u:'mesclagens',min:5,max:100,h:'Evita perda de detalhe acumulada.'}
+];
+const LIMF=[
+  {k:'capacidade',l:'Conversas por atendente',u:'simultâneas',min:1,max:10,h:'Padrão para setores novos. O Nexohub pode mudar por setor.'},
+  {k:'maxAtendentes',l:'Atendentes por setor',u:'máximo',min:1,max:50,h:'Acima disso, a conversa espera na fila.'},
+  {k:'workers',l:'Workers do motor',u:'processos',min:1,max:64,h:'Processamento paralelo da fila.'},
+  {k:'timeout',l:'Tempo limite por chamada',u:'segundos',min:5,max:120,h:'Chamada ao modelo ou ao ERP.'},
+  {k:'tentativas',l:'Novas tentativas',u:'vezes',min:0,max:6,h:'Seguras porque toda escrita é idempotente.'}
+];
+const ADAPT=[{tipo:'openrouter',nome:'OpenRouter',cat:'Agregador'},{tipo:'google',nome:'Google AI',cat:'Direto'},{tipo:'anthropic',nome:'Anthropic',cat:'Direto'},{tipo:'openai',nome:'OpenAI',cat:'Direto'},{tipo:'compat',nome:'Compatível com a API da OpenAI',cat:'Próprio ou terceiro'}];
+const SECOES=[['c-provedores','Provedores'],['c-modelos','Modelos'],['c-politica','Política'],['c-ferramentas','Ferramentas'],['c-pacotes','Pacotes'],['c-memoria','Memória'],['c-limites','Limites'],['c-integracoes','Integrações']];
+let salvo=JSON.parse(JSON.stringify(CFG0)),cfg=JSON.parse(JSON.stringify(CFG0)),versao=14,salvoEm='hoje, 09:42';
+
+function sujo(){return JSON.stringify(cfg)!==JSON.stringify(salvo)}
+function marcar(){
+  const d=sujo(),inval=document.querySelectorAll('#pgCfg .fld.err').length;
+  $('savebar').classList.toggle('on',d);
+  $('btnSave').disabled=!d||inval>0;
+  $('dirtyTxt').textContent=inval?'Corrija os campos marcados antes de salvar':'Alterações não salvas';
+}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),3200)}
+function contTools(){return cfg.ferramentas.filter(f=>f.ativa).length}
+
+function renderCfg(){
+  $('snav').innerHTML=SECOES.map(([id,n])=>`<a href="#configuracao" data-sec="${id}">${n}${id==='c-ferramentas'?`<small>${contTools()}/${cfg.ferramentas.length}</small>`:id==='c-modelos'?`<small>${cfg.modelos.filter(m=>m.ativo).length}</small>`:''}</a>`).join('')+`<div class="ver">Versão ${versao}<br>Salva ${salvoEm}</div>`;
+  $('provList').innerHTML=cfg.provedores.map(p=>{const a=ADAPT.find(x=>x.tipo===p.tipo),n=cfg.modelos.filter(m=>m.prov===p.id).length;return `<div class="integ"><div><b style="font-weight:500">${p.nome}</b> <span class="tag">${a.cat}</span><span class="sub2">${p.info} ${n} ${n===1?'modelo':'modelos'}.</span></div><div style="display:flex;gap:8px;align-items:center"><span class="${p.status==='Ativo'?'ok':'sub2'}">${p.status==='Ativo'?'● ':''}${p.status}</span><button class="btn" data-provkey="${p.id}">Chave</button><button class="btn" data-provdel="${p.id}" aria-label="Remover ${p.nome}">Remover</button></div></div>`}).join('')||'<p class="sub2">Nenhum provedor. Adicione um para disponibilizar modelos.</p>';
+  $('novoProv').innerHTML=ADAPT.map(a=>`<option value="${a.tipo}">${a.nome} · ${a.cat}</option>`).join('');
+  const provOpts=sel=>cfg.provedores.map(p=>`<option value="${p.id}" ${p.id===sel?'selected':''}>${p.nome}</option>`).join('');
+  $('novoModProv').innerHTML=provOpts();
+  $('tbModelos').innerHTML=cfg.modelos.map(m=>`<tr><td><b style="font-weight:500">${m.nome}</b>${(cfg.provedores.find(x=>x.id===m.prov)||{}).status!=='Ativo'&&m.ativo?'<span class="sub2" style="color:var(--ambar)">Provedor sem chave ativa</span>':''}</td><td><select data-mprov="${m.id}" aria-label="Provedor de ${m.nome}" style="height:34px;max-width:160px">${provOpts(m.prov)}</select></td><td class="uso" style="color:var(--mut)">${m.uso}</td><td class="num"><span class="num">${m.ent}</span></td><td class="num"><span class="num">${m.sai}</span></td><td><input type="checkbox" class="sw" data-mod="${m.id}" ${m.ativo?'checked':''} aria-label="Disponibilizar ${m.nome}"></td></tr>`).join('');
+  const ativos=cfg.modelos.filter(m=>m.ativo);
+  $('polList').innerHTML=cfg.politica.map(p=>`<div class="pol"><div><b>${p.nome}</b><span>${p.desc}</span></div><select data-pol="${p.id}" aria-label="Modelo para ${p.nome}">${cfg.modelos.map(m=>`<option value="${m.id}" ${m.id===p.modelo?'selected':''} ${m.ativo?'':'disabled'}>${m.nome}${m.ativo?'':' (indisponível)'}</option>`).join('')}</select></div>`).join('');
+  $('gatilhos').innerHTML=cfg.gatilhos.map((g,i)=>`<span class="chip">${g}<button data-gat="${i}" aria-label="Remover ${g}">×</button></span>`).join('')||'<span class="sub2">Nenhum gatilho. Todos os casos usam o modelo padrão.</span>';
+  renderTools();
+  $('pkList').innerHTML=cfg.pacotes.map(p=>`<div class="pk"><b>${p.nome}</b><span class="m">${p.emp} ${p.emp===1?'empresa usa':'empresas usam'}</span><span class="m" style="grid-column:1/-1">${p.setores.length} setores · ${p.ferr} ferramentas</span><div class="stg">${p.setores.map(s=>`<span class="tag">${s}</span>`).join('')}</div></div>`).join('')+`<div class="toolbar"><button class="btn" id="novoPk">Novo pacote</button></div>`;
+  $('memGrid').innerHTML=MEMF.map(f=>campo('memoria',f)).join('');
+  $('limGrid').innerHTML=LIMF.map(f=>campo('limites',f)).join('');
+  $('intList').innerHTML=[['Nexohub','Recebe configuração e comandos por empresa. Última versão aplicada há 12 min.','Conectado'],['nexochat','Webhook de mensagens das 5 empresas ativas.','Recebendo']].map(([a,b,c])=>`<div class="integ"><div><b style="font-weight:500">${a}</b><span class="sub2">${b}</span></div><span class="ok">● ${c}</span></div>`).join('');
+  marcar();
+}
+function campo(g,f){
+  const v=cfg[g][f.k],bad=!(Number.isInteger(v)&&v>=f.min&&v<=f.max);
+  return `<div class="fld${bad?' err':''}"><label for="f-${f.k}">${f.l}</label><input id="f-${f.k}" inputmode="numeric" data-g="${g}" data-k="${f.k}" value="${Number.isNaN(v)?'':v}" aria-describedby="h-${f.k}"><small id="h-${f.k}">${bad?`Use um número entre ${f.min} e ${f.max} ${f.u}.`:`${f.u}. ${f.h}`}</small></div>`;
+}
+function renderTools(){
+  const q=($('qTool').value||'').toLowerCase(),t=$('fTipo').value;
+  const l=cfg.ferramentas.filter(f=>(!t||f.tipo===t)&&(f.nome+' '+f.id+' '+f.desc).toLowerCase().includes(q));
+  $('tbTools').innerHTML=l.length?l.map(f=>`<tr><td><b style="font-weight:500">${f.nome}</b> <code>${f.id}</code><span class="sub2">${f.desc}</span></td><td><span class="tag ${f.tipo==='Escrita'?'w':'r'}">${f.tipo}</span></td><td style="color:var(--mut)">${f.con}</td><td class="num"><span class="num">${f.ag}</span></td><td><input type="checkbox" class="sw" data-tool="${f.id}" ${f.ativa?'checked':''} aria-label="Ativar ${f.nome}"></td></tr>`).join(''):`<tr><td colspan="5" style="color:var(--mut)">Nenhuma ferramenta com esse nome. Tente pelo que ela faz, como "fatura" ou "agenda".</td></tr>`;
+}
+
+document.getElementById('pgCfg').addEventListener('change',e=>{
+  const x=e.target;
+  if(x.dataset.mod){const m=cfg.modelos.find(m=>m.id===x.dataset.mod);
+    if(!x.checked&&cfg.politica.some(p=>p.modelo===m.id)){x.checked=true;toast(`${m.nome} está em uso na política. Troque o modelo lá antes de desativar.`);return}
+    m.ativo=x.checked;renderCfg()}
+  else if(x.dataset.mprov){cfg.modelos.find(m=>m.id===x.dataset.mprov).prov=x.value;renderCfg()}
+  else if(x.dataset.pol){cfg.politica.find(p=>p.id===x.dataset.pol).modelo=x.value;marcar()}
+  else if(x.dataset.tool){cfg.ferramentas.find(f=>f.id===x.dataset.tool).ativa=x.checked;renderCfg()}
+});
+document.getElementById('pgCfg').addEventListener('input',e=>{
+  const x=e.target;
+  if(x.dataset.g){const f=[...MEMF,...LIMF].find(f=>f.k===x.dataset.k);const v=x.value.trim()===''?NaN:Number(x.value);cfg[x.dataset.g][f.k]=v;
+    const w=x.closest('.fld'),bad=!(Number.isInteger(v)&&v>=f.min&&v<=f.max);w.classList.toggle('err',bad);
+    w.querySelector('small').textContent=bad?`Use um número entre ${f.min} e ${f.max} ${f.u}.`:`${f.u}. ${f.h}`;marcar()}
+  else if(x.id==='qTool')renderTools();
+});
+$('fTipo').addEventListener('change',renderTools);
+document.getElementById('pgCfg').addEventListener('click',e=>{
+  const g=e.target.closest('[data-gat]');if(g){cfg.gatilhos.splice(+g.dataset.gat,1);renderCfg();return}
+  const s=e.target.closest('[data-sec]');if(s){e.preventDefault();document.getElementById(s.dataset.sec).scrollIntoView({behavior:'smooth',block:'start'});return}
+  const pd=e.target.closest('[data-provdel]');if(pd){const p=cfg.provedores.find(x=>x.id===pd.dataset.provdel),n=cfg.modelos.filter(m=>m.prov===p.id).length;
+    if(n){toast(`${p.nome} ainda fornece ${n} ${n===1?'modelo':'modelos'}. Mude o provedor deles antes de remover.`);return}
+    cfg.provedores=cfg.provedores.filter(x=>x!==p);renderCfg();return}
+  if(e.target.closest('[data-provkey]')){toast('A chave é cadastrada direto no cofre do servidor. Ela nunca aparece nem é digitada nesta tela.');return}
+  if(e.target.id==='novoPk')toast('Criar pacote abre o editor de setores e ferramentas. Fica para a próxima versão do protótipo.');
+});
+$('fProv').addEventListener('submit',e=>{e.preventDefault();const t=$('novoProv').value,a=ADAPT.find(x=>x.tipo===t);
+  if(t!=='compat'&&cfg.provedores.some(p=>p.tipo===t)){toast(`${a.nome} já está na lista.`);return}
+  const id=t==='compat'?'compat-'+(cfg.provedores.filter(p=>p.tipo==='compat').length+1):t;
+  cfg.provedores.push({id,tipo:t,nome:a.nome,status:'Sem chave',info:'Cadastre a chave no cofre para ativar.'});renderCfg()});
+$('fMod').addEventListener('submit',e=>{e.preventDefault();const n=$('novoMod').value.trim(),pv=$('novoModProv').value;if(!n||!pv)return;
+  if(cfg.modelos.some(m=>m.nome.toLowerCase()===n.toLowerCase()&&m.prov===pv)){toast('Esse modelo já existe nesse provedor.');return}
+  cfg.modelos.push({id:'m'+Date.now(),nome:n,prov:pv,uso:'A definir',ent:'a definir',sai:'a definir',ativo:false});$('novoMod').value='';renderCfg()});
+$('fGat').addEventListener('submit',e=>{e.preventDefault();const v=$('novoGat').value.trim();if(!v)return;
+  if(cfg.gatilhos.some(g=>g.toLowerCase()===v.toLowerCase())){toast('Esse gatilho já existe.');return}
+  cfg.gatilhos.push(v);$('novoGat').value='';renderCfg()});
+$('btnDesc').onclick=()=>{cfg=JSON.parse(JSON.stringify(salvo));renderCfg();toast('Alterações descartadas.')};
+let salvando=false;
+$('btnSave').onclick=()=>{
+  if(salvando||!sujo())return;
+  salvando=true;$('btnSave').disabled=true;$('btnSave').textContent='Salvando…';
+  setTimeout(()=>{salvo=JSON.parse(JSON.stringify(cfg));versao++;salvoEm='agora';salvando=false;$('btnSave').textContent='Salvar alterações';renderCfg();toast(`Versão ${versao} salva. Um segundo clique ou um reenvio não cria outra versão.`)},700);
+};
+
+const FERR_SETOR={com:['consultar_cliente','cobertura_endereco','registrar_lead'],sup:['consultar_cliente','diagnostico_conexao','abrir_os'],fin:['consultar_cliente','consultar_faturas','segunda_via','desbloqueio_confianca'],ret:['consultar_cliente','consultar_faturas'],age:['consultar_agenda','agendar_horario'],orc:['consultar_cliente'],pos:['consultar_agenda'],mat:['consultar_cliente'],cob:['consultar_faturas','segunda_via'],ava:['consultar_agenda','agendar_horario'],ass:['consultar_cliente']};
+function abrirSetor(id){
+  const emp=EMPRESAS.find(x=>x.id===visEmpresa()),s=emp.setores.find(x=>x.id===id);
+  const fer=(FERR_SETOR[id]||[]).map(f=>cfg.ferramentas.find(x=>x.id===f)).filter(Boolean);
+  const nm=k=>{const pl=cfg.politica.find(x=>x.id===k),m=cfg.modelos.find(x=>x.id===pl.modelo),pv=cfg.provedores.find(x=>x.id===m.prov);return m.nome+(pv?' via '+pv.nome:'')};const mod=s.dificil?nm('sensivel'):`${nm('padrao')}; ${nm('sensivel')} nos casos sensíveis`;
+  $('dTit').textContent=s.nome;const na=agentesDe(emp.id,id).length;$('dSub').textContent=`${emp.nome} · ${na} ${na===1?'atendente':'atendentes'} agora`;
+  const ro=S.papel==='cli';
+  $('dBody').innerHTML=[
+    ['IA','<span class="ok">● Ligada</span> <span class="sub2">por Patrícia Moura, 12/12/2026 08:14</span>'],
+    ['Capacidade',`${CAP} conversas por atendente, até ${MAXAG} atendentes`],
+    ['Modelo',ro?'Definido pelo produto':mod],
+    ['Ferramentas',fer.map(f=>`<span class="tag ${f.tipo==='Escrita'?'w':'r'}" style="margin:0 4px 4px 0">${f.nome}</span>`).join('')||'Nenhuma'],
+    ['Transfere para humano',s.dificil?'Cliente insiste em cancelar, ou após 2 tentativas sem acordo':'Cliente pede, ou após 3 mensagens sem resolver'],
+    ['Base de conhecimento','42 artigos, última edição há 3 dias'],
+    ['Origem',emp.ramo==='Provedor'?'Pacote Provedor de internet, com ajustes':'Pacote '+emp.ramo]
+  ].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  $('drawer').classList.add('on');$('drawer').setAttribute('aria-hidden','false');$('scrim').classList.add('on');$('dX').focus();
+}
+function fecharSetor(){$('drawer').classList.remove('on');$('drawer').setAttribute('aria-hidden','true');$('scrim').classList.remove('on')}
+$('dX').onclick=fecharSetor;$('scrim').onclick=fecharSetor;
+addEventListener('keydown',e=>{if(e.key==='Escape')fecharSetor()});
+$('dEdit').onclick=()=>toast('No produto, abre a tela deste setor no Nexohub.');
+
+function rota(){
+  const cfgOn=location.hash==='#configuracao'&&S.papel==='op';
+  $('pgOp').hidden=cfgOn;$('pgCfg').hidden=!cfgOn;$('opCtl').style.display=cfgOn?'none':'';$('live').style.display=cfgOn?'none':'';
+  $('tOp').setAttribute('aria-current',cfgOn?'false':'page');$('tCfg').setAttribute('aria-current',cfgOn?'page':'false');
+  $('tCfg').style.display=S.papel==='op'?'':'none';
+  if(cfgOn){fecharSetor();renderCfg();scrollTo(0,0)}else resize();
+}
+addEventListener('hashchange',rota);
+$('vCli').addEventListener('click',rota);$('vOp').addEventListener('click',rota);
+rota();
+
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
