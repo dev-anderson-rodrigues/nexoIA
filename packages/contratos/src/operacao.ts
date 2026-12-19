@@ -41,9 +41,12 @@ export const custoDoDia = z.object({
   tokens: inteiroNaoNegativo,
 });
 
+export const limiteEmpresasNoPanorama = 50;
+
 export const panoramaOperador = z.object({
   geradoEm: instante,
-  empresas: z.array(empresaResumo),
+  empresas: z.array(empresaResumo).max(limiteEmpresasNoPanorama),
+  totalEmpresas: inteiroNaoNegativo,
   contagens: contagemPorEstado,
   resolvidosHoje: inteiroNaoNegativo,
   custo: custoDoDia,
@@ -69,6 +72,7 @@ export const atendimento = z.object({
   estado: estadoAtendimento,
   atendente: z.object({ id: identificador, nome: z.string().min(1).max(60) }).nullable(),
   modelo: z.string().min(1).max(80).nullable(),
+  versao: z.number().int().min(1),
   criadoEm: instante,
   atualizadoEm: instante,
 });
@@ -82,6 +86,12 @@ export const filtroAtendimentos = consultaPaginada.extend({
 
 export const paginaAtendimentos = pagina(atendimento);
 
+export const filtroEmpresas = consultaPaginada.extend({
+  busca: z.string().trim().min(1).max(80).optional(),
+});
+
+export const paginaEmpresas = pagina(empresaResumo);
+
 export type EstadoAtendimento = z.infer<typeof estadoAtendimento>;
 export type ContagemPorEstado = z.infer<typeof contagemPorEstado>;
 export type EmpresaResumo = z.infer<typeof empresaResumo>;
@@ -92,3 +102,5 @@ export type PanoramaEmpresa = z.infer<typeof panoramaEmpresa>;
 export type Atendimento = z.infer<typeof atendimento>;
 export type FiltroAtendimentos = z.input<typeof filtroAtendimentos>;
 export type PaginaAtendimentos = z.infer<typeof paginaAtendimentos>;
+export type FiltroEmpresas = z.input<typeof filtroEmpresas>;
+export type PaginaEmpresas = z.infer<typeof paginaEmpresas>;

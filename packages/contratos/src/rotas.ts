@@ -1,7 +1,14 @@
 import type { z } from "zod";
 import { configuracaoVersionada, salvarConfiguracao } from "./configuracao.js";
 import { eventoOperacao } from "./eventos.js";
-import { filtroAtendimentos, paginaAtendimentos, panoramaEmpresa, panoramaOperador } from "./operacao.js";
+import {
+  filtroAtendimentos,
+  filtroEmpresas,
+  paginaAtendimentos,
+  paginaEmpresas,
+  panoramaEmpresa,
+  panoramaOperador,
+} from "./operacao.js";
 
 export type Metodo = "GET" | "PUT";
 
@@ -20,6 +27,13 @@ export const rotas = {
     metodo: "GET",
     caminho: "/v1/operacao/panorama",
     resposta: panoramaOperador,
+    acesso: "operador",
+  },
+  listarEmpresas: {
+    metodo: "GET",
+    caminho: "/v1/operacao/empresas",
+    consulta: filtroEmpresas,
+    resposta: paginaEmpresas,
     acesso: "operador",
   },
   panoramaEmpresa: {
@@ -53,7 +67,12 @@ export const rotas = {
 
 export const canalEventos = {
   caminho: "/v1/operacao/eventos",
+  subprotocolo: "nexoia.v1",
   mensagem: eventoOperacao,
+  codigosDeEncerramento: {
+    naoAutenticado: 4401,
+    semPermissao: 4403,
+  },
 } as const;
 
 export type NomeRota = keyof typeof rotas;

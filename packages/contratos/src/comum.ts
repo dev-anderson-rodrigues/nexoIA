@@ -25,5 +25,18 @@ export function pagina<T extends z.ZodTypeAny>(item: T) {
   });
 }
 
+export const codigosDeErro = [
+  "consulta_invalida",
+  "chave_ausente",
+  "nao_autenticado",
+  "sem_permissao",
+  "empresa_nao_encontrada",
+  "versao_desatualizada",
+  "requisicao_em_andamento",
+  "configuracao_invalida",
+  "chave_reutilizada",
+] as const;
+
+export type CodigoDeErro = (typeof codigosDeErro)[number];
 export type ErroApi = z.infer<typeof erroApi>;
 export type ConsultaPaginada = z.input<typeof consultaPaginada>;

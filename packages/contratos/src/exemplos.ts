@@ -143,8 +143,8 @@ export const configuracaoExemplo: ConfiguracaoVersionada = {
   salvaPor: "Anderson Rodrigues",
   configuracao: {
     provedores: [
-      { id: "google", nome: "Google AI", tipo: "google", status: "ativo" },
-      { id: "anthropic", nome: "Anthropic", tipo: "anthropic", status: "ativo" },
+      { id: "google", nome: "Google AI", tipo: "google" },
+      { id: "anthropic", nome: "Anthropic", tipo: "anthropic" },
     ],
     modelos: [
       {
@@ -203,7 +203,6 @@ export const configuracaoExemplo: ConfiguracaoVersionada = {
         descricao: "Dados cadastrais e plano pelo CPF ou telefone",
         tipo: "leitura",
         conector: "ERP",
-        agentes: 41,
         ativa: true,
       },
       {
@@ -212,7 +211,6 @@ export const configuracaoExemplo: ConfiguracaoVersionada = {
         descricao: "Gera o boleto ou Pix e envia na conversa",
         tipo: "escrita",
         conector: "ERP",
-        agentes: 27,
         ativa: true,
       },
       {
@@ -221,7 +219,6 @@ export const configuracaoExemplo: ConfiguracaoVersionada = {
         descricao: "Cria a OS técnica com o relato do cliente",
         tipo: "escrita",
         conector: "ERP",
-        agentes: 15,
         ativa: true,
       },
       {
@@ -230,7 +227,6 @@ export const configuracaoExemplo: ConfiguracaoVersionada = {
         descricao: "Reserva e confirma na conversa",
         tipo: "escrita",
         conector: "Agenda",
-        agentes: 9,
         ativa: true,
       },
     ],
@@ -238,16 +234,23 @@ export const configuracaoExemplo: ConfiguracaoVersionada = {
       {
         id: "provedor",
         nome: "Provedor de internet",
-        setores: ["Comercial", "Suporte técnico", "Financeiro", "Retenção"],
-        ferramentas: 8,
-        empresas: 2,
+        setores: [
+          { id: "comercial", nome: "Comercial" },
+          { id: "suporte", nome: "Suporte técnico" },
+          { id: "financeiro", nome: "Financeiro" },
+          { id: "retencao", nome: "Retenção" },
+        ],
+        ferramentas: ["consultar_cliente", "segunda_via", "abrir_os"],
       },
       {
         id: "odontologia",
         nome: "Odontologia",
-        setores: ["Agendamento", "Orçamentos", "Pós-consulta"],
-        ferramentas: 3,
-        empresas: 1,
+        setores: [
+          { id: "agendamento", nome: "Agendamento" },
+          { id: "orcamentos", nome: "Orçamentos" },
+          { id: "pos-consulta", nome: "Pós-consulta" },
+        ],
+        ferramentas: ["consultar_cliente", "agendar_horario"],
       },
     ],
     memoria: { janelaMeses: 6, periodoDetalheDias: 30, tetoTokens: 1500, reconstruirACada: 20 },
@@ -258,5 +261,15 @@ export const configuracaoExemplo: ConfiguracaoVersionada = {
       tempoLimiteSegundos: 30,
       novasTentativas: 3,
     },
+  },
+  uso: {
+    provedores: { google: { status: "ativo" }, anthropic: { status: "ativo" } },
+    ferramentas: {
+      consultar_cliente: { agentes: 41 },
+      segunda_via: { agentes: 27 },
+      abrir_os: { agentes: 15 },
+      agendar_horario: { agentes: 9 },
+    },
+    pacotes: { provedor: { empresas: 2 }, odontologia: { empresas: 1 } },
   },
 };

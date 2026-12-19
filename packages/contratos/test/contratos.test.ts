@@ -20,6 +20,7 @@ const atendimento = {
   estado: "atendimento",
   atendente: { id: "lara", nome: "Lara" },
   modelo: "gemini-flash",
+  versao: 3,
   criadoEm: "2026-12-18T13:00:00.000Z",
   atualizadoEm: "2026-12-18T13:02:00.000Z",
 };
@@ -43,6 +44,21 @@ describe("configuração do produto", () => {
     const r = configuracaoProduto.safeParse(cfg);
     expect(r.success).toBe(false);
     expect(r.error?.issues.some((i) => i.path.join(".") === "modelos.2.provedorId")).toBe(true);
+  });
+
+  it("recusa ids repetidos", () => {
+    const cfg = structuredClone(configuracaoExemplo.configuracao);
+    const primeiro = cfg.modelos[0]!;
+    cfg.modelos.push({ ...primeiro });
+    const r = configuracaoProduto.safeParse(cfg);
+    expect(r.success).toBe(false);
+    expect(r.error?.issues.some((i) => i.message === "Id repetido")).toBe(true);
+  });
+
+  it("recusa pacote com ferramenta que não existe", () => {
+    const cfg = structuredClone(configuracaoExemplo.configuracao);
+    cfg.pacotes[0]!.ferramentas.push("nao_existe");
+    expect(configuracaoProduto.safeParse(cfg).success).toBe(false);
   });
 
   it("recusa memória com detalhe maior que a janela", () => {
@@ -86,11 +102,23 @@ describe("eventos da operação", () => {
     expect(primeiraVez("a")).toBe(true);
   });
 
-  it("versão mais antiga de um atendimento não substitui a atual", () => {
-    const antiga = { atualizadoEm: "2026-12-18T13:01:00.000Z" };
-    expect(versaoMaisNova(atendimento, antiga)).toBe(false);
-    expect(versaoMaisNova(antiga, atendimento)).toBe(true);
-    expect(versaoMaisNova(undefined, antiga)).toBe(true);
+  it("só uma versão maior substitui a atual", () => {
+    expect(versaoMaisNova(atendimento, { versao: 2 })).toBe(false);
+    expect(versaoMaisNova(atendimento, { versao: 3 })).toBe(false);
+    expect(versaoMaisNova(atendimento, { versao: 4 })).toBe(true);
+    expect(versaoMaisNova(undefined, { versao: 1 })).toBe(true);
+  });
+
+  it("sequência começa em 1", () => {
+    const r = eventoOperacao.safeParse({
+      id: "ev-0",
+      empresaId: "vale-fibra",
+      ocorridoEm: "2026-12-18T13:02:00.000Z",
+      sequencia: 0,
+      tipo: "webhook.repetido",
+      mensagemId: "wamid.x",
+    });
+    expect(r.success).toBe(false);
   });
 });
 

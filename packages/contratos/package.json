@@ -8,10 +8,12 @@
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
+      "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./exemplos": {
+      "source": "./src/exemplos.ts",
       "types": "./dist/exemplos.d.ts",
       "default": "./dist/exemplos.js"
     }

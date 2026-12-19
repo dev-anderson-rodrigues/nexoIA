@@ -7,7 +7,6 @@ export const provedor = z.object({
   id: identificador,
   nome: z.string().min(1).max(80),
   tipo: z.string().min(1).max(40),
-  status: statusProvedor,
 });
 
 export const modelo = z.object({
@@ -35,16 +34,14 @@ export const ferramenta = z.object({
   descricao: z.string().max(200),
   tipo: z.enum(["leitura", "escrita"]),
   conector: z.string().min(1).max(40),
-  agentes: inteiroNaoNegativo,
   ativa: z.boolean(),
 });
 
 export const pacote = z.object({
   id: identificador,
   nome: z.string().min(1).max(80),
-  setores: z.array(z.string().min(1).max(80)),
-  ferramentas: inteiroNaoNegativo,
-  empresas: inteiroNaoNegativo,
+  setores: z.array(z.object({ id: identificador, nome: z.string().min(1).max(80) })),
+  ferramentas: z.array(identificador),
 });
 
 export const memoria = z.object({
@@ -74,6 +71,33 @@ export const configuracaoProduto = z
     limites,
   })
   .superRefine((cfg, ctx) => {
+    const listas = [
+      ["provedores", cfg.provedores],
+      ["modelos", cfg.modelos],
+      ["ferramentas", cfg.ferramentas],
+      ["pacotes", cfg.pacotes],
+    ] as const;
+    listas.forEach(([nome, lista]) => {
+      const vistos = new Set<string>();
+      lista.forEach((item, i) => {
+        if (vistos.has(item.id)) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: [nome, i, "id"], message: "Id repetido" });
+        }
+        vistos.add(item.id);
+      });
+    });
+    const ferramentas = new Set(cfg.ferramentas.map((f) => f.id));
+    cfg.pacotes.forEach((p, i) => {
+      p.ferramentas.forEach((f, j) => {
+        if (!ferramentas.has(f)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["pacotes", i, "ferramentas", j],
+            message: "Ferramenta não cadastrada",
+          });
+        }
+      });
+    });
     const provedores = new Set(cfg.provedores.map((p) => p.id));
     cfg.modelos.forEach((m, i) => {
       if (!provedores.has(m.provedorId)) {
@@ -103,11 +127,18 @@ export const configuracaoProduto = z
     }
   });
 
+export const usoDaConfiguracao = z.object({
+  provedores: z.record(identificador, z.object({ status: statusProvedor })),
+  ferramentas: z.record(identificador, z.object({ agentes: inteiroNaoNegativo })),
+  pacotes: z.record(identificador, z.object({ empresas: inteiroNaoNegativo })),
+});
+
 export const configuracaoVersionada = z.object({
   versao: z.number().int().min(1),
   salvaEm: instante,
   salvaPor: z.string().min(1).max(120),
   configuracao: configuracaoProduto,
+  uso: usoDaConfiguracao,
 });
 
 export const salvarConfiguracao = z.object({
@@ -121,5 +152,7 @@ export type EtapaPolitica = (typeof etapasPolitica)[number];
 export type Ferramenta = z.infer<typeof ferramenta>;
 export type Pacote = z.infer<typeof pacote>;
 export type ConfiguracaoProduto = z.infer<typeof configuracaoProduto>;
+export type UsoDaConfiguracao = z.infer<typeof usoDaConfiguracao>;
+export type StatusProvedor = z.infer<typeof statusProvedor>;
 export type ConfiguracaoVersionada = z.infer<typeof configuracaoVersionada>;
 export type SalvarConfiguracao = z.infer<typeof salvarConfiguracao>;
