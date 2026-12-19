@@ -4,5 +4,8 @@ import { useServicos } from "../../app/servicos";
 
 export function usePanoramaOperador() {
   const { api } = useServicos();
-  return useQuery({ queryKey: chaves.panoramaOperador(), queryFn: api.panoramaOperador });
+  return useQuery({
+    queryKey: chaves.panoramaOperador(),
+    queryFn: ({ signal }) => api.panoramaOperador({ sinal: signal }),
+  });
 }

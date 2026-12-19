@@ -65,3 +65,76 @@ describe("motor simulado", () => {
     await expect(api.panoramaEmpresa("nao-existe")).rejects.toMatchObject({ status: 404 });
   });
 });
+
+describe("motor simulado, idempotência e consultas", () => {
+  it("mesma chave com outro corpo é recusada", async () => {
+    const api = criarCliente(transporteSimulado(criarMotor()));
+    const dados = { versaoBase: configuracaoExemplo.versao, configuracao: configuracaoExemplo.configuracao };
+    await api.salvarConfiguracao(dados, "k");
+    const outro = structuredClone(dados);
+    outro.configuracao.limites.workers = 32;
+    await expect(api.salvarConfiguracao(outro, "k")).rejects.toMatchObject({
+      status: 422,
+      codigo: "chave_reutilizada",
+    });
+  });
+
+  it("chave já usada devolve a resposta guardada antes de validar", async () => {
+    const motor = criarMotor();
+    const dados = { versaoBase: configuracaoExemplo.versao, configuracao: configuracaoExemplo.configuracao };
+    const primeira = motor.salvarConfiguracao(dados, "k", "Teste");
+    expect(motor.salvarConfiguracao(structuredClone(dados), "k", "Teste")).toEqual(primeira);
+  });
+
+  it("consulta inválida devolve 400", async () => {
+    const api = criarCliente(transporteSimulado(criarMotor()));
+    await expect(api.listarAtendimentos({ limite: 500 })).rejects.toMatchObject({
+      status: 400,
+      codigo: "consulta_invalida",
+    });
+    await expect(api.listarAtendimentos({ cursor: "lixo" })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("paginação não repete itens quando chegam atendimentos novos", async () => {
+    const motor = criarMotor();
+    motor.aquecer(120);
+    const api = criarCliente(transporteSimulado(motor));
+    const primeira = await api.listarAtendimentos({ limite: 10 });
+    for (let i = 0; i < 5; i += 1) motor.receberMensagem();
+    const segunda = await api.listarAtendimentos({ limite: 10, cursor: primeira.proximoCursor ?? "" });
+    const ids = [...primeira.itens, ...segunda.itens].map((a) => a.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("versão do atendimento só cresce", () => {
+    const motor = criarMotor();
+    const versoes = new Map<string, number>();
+    let voltou = false;
+    motor.aoEmitir((e) => {
+      if (e.tipo !== "atendimento.atualizado" && e.tipo !== "atendimento.criado") return;
+      const anterior = versoes.get(e.atendimento.id) ?? 0;
+      if (e.atendimento.versao <= anterior) voltou = true;
+      versoes.set(e.atendimento.id, e.atendimento.versao);
+    });
+    motor.aquecer(200);
+    expect(voltou).toBe(false);
+  });
+
+  it("panorama do operador soma os números das empresas", async () => {
+    const motor = criarMotor();
+    motor.aquecer(150);
+    const api = criarCliente(transporteSimulado(motor));
+    const operador = await api.panoramaOperador();
+    const porEmpresa = await Promise.all(operador.empresas.map((e) => api.panoramaEmpresa(e.id)));
+    expect(porEmpresa.reduce((s, p) => s + p.resolvidosHoje, 0)).toBe(operador.resolvidosHoje);
+    expect(operador.totalEmpresas).toBe(operador.empresas.length);
+  });
+
+  it("lista empresas por página", async () => {
+    const api = criarCliente(transporteSimulado(criarMotor()));
+    const p1 = await api.listarEmpresas({ limite: 2 });
+    const p2 = await api.listarEmpresas({ limite: 2, cursor: p1.proximoCursor ?? "" });
+    expect(p1.total).toBe(5);
+    expect(new Set([...p1.itens, ...p2.itens].map((e) => e.id)).size).toBe(4);
+  });
+});

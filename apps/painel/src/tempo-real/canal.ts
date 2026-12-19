@@ -1,5 +1,5 @@
 import type { EventoOperacao } from "@nexoia/contratos";
-import { criarDeduplicador, eventoOperacao } from "@nexoia/contratos";
+import { canalEventos, criarDeduplicador, eventoOperacao } from "@nexoia/contratos";
 
 export type EstadoConexao = "conectando" | "conectado" | "reconectando" | "desconectado";
 
@@ -13,28 +13,35 @@ export interface CanalEventos {
 
 export interface SocketMinimo {
   onopen: (() => void) | null;
-  onclose: (() => void) | null;
+  onclose: ((fechamento: { code: number }) => void) | null;
   onerror: (() => void) | null;
   onmessage: ((mensagem: { data: unknown }) => void) | null;
   close(): void;
 }
 
 export interface OpcoesCanal {
-  criarSocket?: (url: string) => SocketMinimo;
+  obterToken?: () => string | null;
+  criarSocket?: (url: string, protocolos: string[]) => SocketMinimo;
   esperaInicialMs?: number;
   esperaMaximaMs?: number;
+  estavelAposMs?: number;
+  aleatorio?: () => number;
   agendar?: (fn: () => void, ms: number) => unknown;
   cancelar?: (id: unknown) => void;
+  capacidadeDeduplicador?: number;
 }
 
-export function esperaDaTentativa(tentativa: number, inicialMs: number, maximaMs: number) {
-  return Math.min(maximaMs, inicialMs * 2 ** tentativa);
+const codigosSemVolta = new Set<number>(Object.values(canalEventos.codigosDeEncerramento));
+
+export function esperaDaTentativa(tentativa: number, inicialMs: number, maximaMs: number, sorteio = 0.5) {
+  const base = Math.min(maximaMs, inicialMs * 2 ** tentativa);
+  return Math.round(base * (0.75 + sorteio * 0.5));
 }
 
-export function criarEmissor() {
+export function criarEmissor(capacidade?: number) {
   const ouvintesEvento = new Set<(evento: EventoOperacao) => void>();
   const ouvintesEstado = new Set<(estado: EstadoConexao) => void>();
-  const primeiraVez = criarDeduplicador();
+  const primeiraVez = criarDeduplicador(capacidade);
   let atual: EstadoConexao = "desconectado";
   return {
     emitir(evento: EventoOperacao) {
@@ -49,36 +56,57 @@ export function criarEmissor() {
     estado: () => atual,
     assinar(ouvinte: (evento: EventoOperacao) => void) {
       ouvintesEvento.add(ouvinte);
-      return () => ouvintesEvento.delete(ouvinte);
+      return () => {
+        ouvintesEvento.delete(ouvinte);
+      };
     },
     aoMudarEstado(ouvinte: (estado: EstadoConexao) => void) {
       ouvintesEstado.add(ouvinte);
-      return () => ouvintesEstado.delete(ouvinte);
+      return () => {
+        ouvintesEstado.delete(ouvinte);
+      };
     },
   };
 }
 
 export function canalWebSocket(url: string, opcoes: OpcoesCanal = {}): CanalEventos {
   const {
-    criarSocket = (u) => new WebSocket(u) as unknown as SocketMinimo,
+    obterToken = () => null,
+    criarSocket = (u, p) => new WebSocket(u, p) as unknown as SocketMinimo,
     esperaInicialMs = 500,
     esperaMaximaMs = 15000,
+    estavelAposMs = 5000,
+    aleatorio = Math.random,
     agendar = (fn, ms) => setTimeout(fn, ms),
     cancelar = (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
+    capacidadeDeduplicador,
   } = opcoes;
-  const emissor = criarEmissor();
+  const emissor = criarEmissor(capacidadeDeduplicador);
   let socket: SocketMinimo | null = null;
   let tentativa = 0;
-  let agendado: unknown = null;
+  let reconexao: unknown = null;
+  let estabilidade: unknown = null;
   let ativo = false;
 
+  function limparTimers() {
+    if (reconexao !== null) cancelar(reconexao);
+    if (estabilidade !== null) cancelar(estabilidade);
+    reconexao = null;
+    estabilidade = null;
+  }
+
   function conectar() {
+    reconexao = null;
     emissor.mudarEstado(tentativa === 0 ? "conectando" : "reconectando");
-    const s = criarSocket(url);
+    const token = obterToken();
+    const s = criarSocket(url, token ? [canalEventos.subprotocolo, token] : [canalEventos.subprotocolo]);
     socket = s;
     s.onopen = () => {
-      tentativa = 0;
       emissor.mudarEstado("conectado");
+      estabilidade = agendar(() => {
+        estabilidade = null;
+        tentativa = 0;
+      }, estavelAposMs);
     };
     s.onmessage = ({ data }) => {
       if (typeof data !== "string") return;
@@ -92,15 +120,21 @@ export function canalWebSocket(url: string, opcoes: OpcoesCanal = {}): CanalEven
       if (evento.success) emissor.emitir(evento.data);
     };
     s.onerror = () => s.close();
-    s.onclose = () => {
+    s.onclose = ({ code }) => {
       if (socket !== s) return;
       socket = null;
-      if (!ativo) {
+      if (estabilidade !== null) cancelar(estabilidade);
+      estabilidade = null;
+      if (!ativo || codigosSemVolta.has(code)) {
+        ativo = false;
         emissor.mudarEstado("desconectado");
         return;
       }
       emissor.mudarEstado("reconectando");
-      agendado = agendar(conectar, esperaDaTentativa(tentativa, esperaInicialMs, esperaMaximaMs));
+      reconexao = agendar(
+        conectar,
+        esperaDaTentativa(tentativa, esperaInicialMs, esperaMaximaMs, aleatorio()),
+      );
       tentativa += 1;
     };
   }
@@ -114,8 +148,7 @@ export function canalWebSocket(url: string, opcoes: OpcoesCanal = {}): CanalEven
     },
     encerrar() {
       ativo = false;
-      if (agendado !== null) cancelar(agendado);
-      agendado = null;
+      limparTimers();
       const s = socket;
       socket = null;
       s?.close();

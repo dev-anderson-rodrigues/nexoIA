@@ -58,3 +58,48 @@ describe("cliente da API", () => {
     expect(montarConsulta({})).toBe("");
   });
 });
+
+describe("cliente da API, casos de transporte", () => {
+  it("resposta de erro que não é JSON vira erro desconhecido, não sem conexão", async () => {
+    const api = criarCliente(transporteFixo(502, null));
+    await expect(api.panoramaOperador()).rejects.toMatchObject({ status: 502, codigo: "erro_desconhecido" });
+  });
+
+  it("tempo esgotado tem código próprio", async () => {
+    const api = criarCliente({
+      enviar: () => Promise.reject(new DOMException("tempo", "TimeoutError")),
+    });
+    await expect(api.panoramaOperador()).rejects.toMatchObject({ codigo: "tempo_esgotado" });
+  });
+
+  it("cancelamento pela tela não vira erro de API", async () => {
+    const api = criarCliente({
+      enviar: () => Promise.reject(new DOMException("cancelado", "AbortError")),
+    });
+    await expect(api.panoramaOperador()).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("envia o corpo já normalizado pelo contrato", async () => {
+    let enviado: unknown;
+    const api = criarCliente({
+      enviar: async (r) => {
+        enviado = r.corpo;
+        return { status: 500, corpo: null };
+      },
+    });
+    const { configuracaoExemplo } = await import("@nexoia/contratos/exemplos");
+    const configuracao = structuredClone(configuracaoExemplo.configuracao);
+    configuracao.gatilhosSensiveis = ["  Pedido de cancelamento  "];
+    await api.salvarConfiguracao({ versaoBase: 14, configuracao }, "k").catch(() => undefined);
+    expect((enviado as typeof configuracaoExemplo).configuracao.gatilhosSensiveis).toEqual([
+      "Pedido de cancelamento",
+    ]);
+  });
+
+  it("lê JSON quebrado como corpo vazio", async () => {
+    const { lerJson } = await import("../src/api/transporte");
+    expect(lerJson("<html>")).toBeNull();
+    expect(lerJson("")).toBeNull();
+    expect(lerJson('{"a":1}')).toEqual({ a: 1 });
+  });
+});

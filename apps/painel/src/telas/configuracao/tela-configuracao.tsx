@@ -4,10 +4,15 @@ import { useServicos } from "../../app/servicos";
 import { AvisoErro } from "../../ui/aviso-erro";
 import { Esqueleto } from "../../ui/esqueleto";
 import { formatarDataHora, plural } from "../../ui/formatos";
+import { useTitulo } from "../../ui/usar-titulo";
 
 export function TelaConfiguracao() {
+  useTitulo("Configuração");
   const { api } = useServicos();
-  const consulta = useQuery({ queryKey: chaves.configuracao(), queryFn: api.obterConfiguracao });
+  const consulta = useQuery({
+    queryKey: chaves.configuracao(),
+    queryFn: ({ signal }) => api.obterConfiguracao({ sinal: signal }),
+  });
   const dados = consulta.data;
   const secoes = dados
     ? [
@@ -54,7 +59,7 @@ export function TelaConfiguracao() {
                 <Esqueleto className="h-3 w-64" />
               )}
             </p>
-            <ul className="divide-y divide-linha rounded-lg border border-linha bg-painel">
+            <ul aria-busy={!dados} className="divide-y divide-linha rounded-lg border border-linha bg-painel">
               {(secoes ?? Array.from({ length: 6 }, (_, i) => ({ nome: String(i), resumo: "" }))).map((s) => (
                 <li key={s.nome} className="flex items-center justify-between gap-4 px-4 py-3">
                   {secoes ? (

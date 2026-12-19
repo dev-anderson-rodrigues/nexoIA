@@ -22,7 +22,7 @@ export function Casca() {
   const { simulacao } = useServicos();
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-linha bg-gradient-to-b from-[#0b1016] to-fundo px-4 py-3">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-linha bg-gradient-to-b from-topo to-fundo px-4 py-3">
         <span className="text-lg font-semibold tracking-tight">
           nexo<span className="text-lima">IA</span>
         </span>
@@ -31,8 +31,8 @@ export function Casca() {
             <Link
               key={a.para}
               to={a.para}
-              className="rounded-md px-2.5 py-1.5 text-sm text-suave hover:text-texto"
-              activeProps={{ className: "bg-[#151d26] text-texto", "aria-current": "page" }}
+              className="inline-flex min-h-10 items-center rounded-md px-3 text-sm text-suave hover:text-texto"
+              activeProps={{ className: "bg-ativo text-texto", "aria-current": "page" }}
             >
               {a.rotulo}
             </Link>

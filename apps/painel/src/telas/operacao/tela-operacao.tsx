@@ -2,6 +2,7 @@ import type { PanoramaOperador } from "@nexoia/contratos";
 import { AvisoErro } from "../../ui/aviso-erro";
 import { Esqueleto } from "../../ui/esqueleto";
 import { formatarInteiro, formatarMilhares, formatarMoeda } from "../../ui/formatos";
+import { useTitulo } from "../../ui/usar-titulo";
 import { usePanoramaOperador } from "./consultas";
 import type { Numero } from "./faixa-numeros";
 import { FaixaNumeros } from "./faixa-numeros";
@@ -30,6 +31,7 @@ export function numerosDoPanorama(p: PanoramaOperador): Numero[] {
 }
 
 export function TelaOperacao() {
+  useTitulo("Operação");
   const panorama = usePanoramaOperador();
   const empresas = panorama.data ? [...panorama.data.empresas].sort((a, b) => b.ativos - a.ativos) : null;
   return (
@@ -42,7 +44,7 @@ export function TelaOperacao() {
         {panorama.isError && !panorama.data ? (
           <AvisoErro erro={panorama.error} aoTentar={() => void panorama.refetch()} />
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-linha bg-painel">
+          <div aria-busy={!empresas} className="overflow-x-auto rounded-lg border border-linha bg-painel">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-sutil">
@@ -68,13 +70,19 @@ export function TelaOperacao() {
                     ))
                   : Array.from({ length: 4 }, (_, i) => (
                       <tr key={i} className="border-t border-linha">
-                        <td className="px-4 py-3" colSpan={4}>
+                        <td className="px-4 py-3.5" colSpan={4}>
                           <Esqueleto className="h-4 w-full" />
                         </td>
                       </tr>
                     ))}
               </tbody>
             </table>
+            {panorama.data && panorama.data.totalEmpresas > panorama.data.empresas.length && (
+              <p className="border-t border-linha px-4 py-2.5 text-xs text-sutil">
+                Mostrando as {formatarInteiro(panorama.data.empresas.length)} empresas com mais atendimentos
+                ativos, de {formatarInteiro(panorama.data.totalEmpresas)}.
+              </p>
+            )}
           </div>
         )}
       </section>

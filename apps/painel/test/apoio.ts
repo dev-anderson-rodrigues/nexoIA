@@ -11,9 +11,16 @@ export function criarMotor(semente = 7) {
   return motor;
 }
 
-export function criarServicosDeTeste(motor = criarMotor()): Servicos {
+export type ServicosDeTeste = Servicos & {
+  emitirParaTeste: ReturnType<typeof criarEmissor>["emitir"];
+  mudarEstadoParaTeste: ReturnType<typeof criarEmissor>["mudarEstado"];
+};
+
+export function criarServicosDeTeste(motor = criarMotor()): ServicosDeTeste {
   const emissor = criarEmissor();
   return {
+    emitirParaTeste: emissor.emitir,
+    mudarEstadoParaTeste: emissor.mudarEstado,
     api: criarCliente(transporteSimulado(motor, { autor: "Teste" })),
     canal: {
       iniciar: () => emissor.mudarEstado("conectado"),

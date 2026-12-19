@@ -9,6 +9,7 @@ export interface Requisicao {
   consulta?: Record<string, ValorConsulta>;
   corpo?: unknown;
   chaveIdempotencia?: string;
+  sinal?: AbortSignal;
 }
 
 export interface Resposta {
@@ -29,23 +30,39 @@ export function montarConsulta(consulta: Record<string, ValorConsulta> = {}) {
   return texto ? `?${texto}` : "";
 }
 
-export function transporteHttp(urlBase: string, obterToken: () => string | null = () => null): Transporte {
+export function lerJson(texto: string): unknown {
+  if (!texto) return null;
+  try {
+    return JSON.parse(texto) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+export interface OpcoesTransporteHttp {
+  obterToken?: () => string | null;
+  tempoLimiteMs?: number;
+}
+
+export function transporteHttp(urlBase: string, opcoes: OpcoesTransporteHttp = {}): Transporte {
+  const { obterToken = () => null, tempoLimiteMs = 15000 } = opcoes;
   return {
-    async enviar({ rota, parametros, consulta, corpo, chaveIdempotencia }) {
+    async enviar({ rota, parametros, consulta, corpo, chaveIdempotencia, sinal }) {
       const definicao = rotas[rota];
       const cabecalhos: Record<string, string> = { Accept: "application/json" };
       const token = obterToken();
       if (token) cabecalhos.Authorization = `Bearer ${token}`;
       if (corpo !== undefined) cabecalhos["Content-Type"] = "application/json";
       if (chaveIdempotencia) cabecalhos["Idempotency-Key"] = chaveIdempotencia;
+      const limite = AbortSignal.timeout(tempoLimiteMs);
       const url = `${urlBase}${montarCaminho(definicao.caminho, parametros)}${montarConsulta(consulta)}`;
       const resposta = await fetch(url, {
         method: definicao.metodo,
         headers: cabecalhos,
+        signal: sinal ? AbortSignal.any([sinal, limite]) : limite,
         ...(corpo !== undefined ? { body: JSON.stringify(corpo) } : {}),
       });
-      const texto = await resposta.text();
-      return { status: resposta.status, corpo: texto ? (JSON.parse(texto) as unknown) : null };
+      return { status: resposta.status, corpo: lerJson(await resposta.text()) };
     },
   };
 }

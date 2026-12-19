@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
+import { useTitulo } from "../ui/usar-titulo";
 
 export function TelaNaoEncontrada() {
+  useTitulo("Página não encontrada");
   return (
     <section className="mx-auto max-w-lg px-4 py-16">
       <h1 className="text-xl font-semibold">Página não encontrada</h1>

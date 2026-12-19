@@ -1,5 +1,4 @@
-import type { FiltroAtendimentos } from "@nexoia/contratos";
-import { salvarConfiguracao } from "@nexoia/contratos";
+import type { FiltroAtendimentos, FiltroEmpresas } from "@nexoia/contratos";
 import type { Requisicao, Resposta, Transporte } from "../api/transporte";
 import type { MotorSimulado } from "./motor-simulado";
 import { ErroSimulado } from "./motor-simulado";
@@ -14,12 +13,16 @@ export interface OpcoesTransporteSimulado {
 export function transporteSimulado(motor: MotorSimulado, opcoes: OpcoesTransporteSimulado = {}): Transporte {
   const { latenciaMs = 0, autor = "Operador", papel = "operador", empresaDoToken = "" } = opcoes;
   const operador = papel === "operador";
+  const soOperador = () => erro(403, "sem_permissao", "Disponível só para o operador.");
 
   function responder(requisicao: Requisicao): Resposta {
     switch (requisicao.rota) {
       case "panoramaOperador":
-        if (!operador) return erro(403, "sem_permissao", "Disponível só para o operador.");
-        return { status: 200, corpo: motor.panoramaOperador() };
+        return operador ? { status: 200, corpo: motor.panoramaOperador() } : soOperador();
+      case "listarEmpresas":
+        return operador
+          ? { status: 200, corpo: motor.listarEmpresas((requisicao.consulta ?? {}) as FiltroEmpresas) }
+          : soOperador();
       case "panoramaEmpresa": {
         const empresaId = requisicao.parametros?.empresaId ?? "";
         if (!operador && empresaId !== empresaDoToken) {
@@ -33,30 +36,15 @@ export function transporteSimulado(motor: MotorSimulado, opcoes: OpcoesTransport
         return { status: 200, corpo: motor.listarAtendimentos(filtro, operador) };
       }
       case "obterConfiguracao":
-        if (!operador) return erro(403, "sem_permissao", "Disponível só para o operador.");
-        return { status: 200, corpo: motor.obterConfiguracao() };
+        return operador ? { status: 200, corpo: motor.obterConfiguracao() } : soOperador();
       case "salvarConfiguracao":
-        if (!operador) return erro(403, "sem_permissao", "Disponível só para o operador.");
-        if (!requisicao.chaveIdempotencia) {
+        if (!operador) return soOperador();
+        if (!requisicao.chaveIdempotencia)
           return erro(400, "chave_ausente", "Envie o cabeçalho Idempotency-Key.");
-        }
-        {
-          const corpo = salvarConfiguracao.safeParse(requisicao.corpo);
-          if (!corpo.success) {
-            return {
-              status: 422,
-              corpo: {
-                codigo: "configuracao_invalida",
-                mensagem: "A configuração tem campos inválidos.",
-                detalhes: { problemas: corpo.error.issues },
-              },
-            };
-          }
-          return {
-            status: 200,
-            corpo: motor.salvarConfiguracao(corpo.data, requisicao.chaveIdempotencia, autor),
-          };
-        }
+        return {
+          status: 200,
+          corpo: motor.salvarConfiguracao(requisicao.corpo, requisicao.chaveIdempotencia, autor),
+        };
     }
   }
 
@@ -66,13 +54,18 @@ export function transporteSimulado(motor: MotorSimulado, opcoes: OpcoesTransport
       try {
         return responder(requisicao);
       } catch (e) {
-        if (e instanceof ErroSimulado) return erro(e.status, e.codigo, e.message);
+        if (e instanceof ErroSimulado) return erro(e.status, e.codigo, e.message, e.detalhes);
         throw e;
       }
     },
   };
 }
 
-function erro(status: number, codigo: string, mensagem: string): Resposta {
-  return { status, corpo: { codigo, mensagem } };
+function erro(
+  status: number,
+  codigo: string,
+  mensagem: string,
+  detalhes?: Record<string, unknown>,
+): Resposta {
+  return { status, corpo: { codigo, mensagem, ...(detalhes ? { detalhes } : {}) } };
 }

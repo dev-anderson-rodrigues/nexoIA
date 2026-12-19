@@ -8,19 +8,17 @@ export function useEstadoConexao() {
   return useSyncExternalStore(canal.aoMudarEstado, canal.estado, canal.estado);
 }
 
-export function useTempoReal(intervaloMs = 1000) {
+export function useTempoReal(intervaloMs = 2500) {
   const { canal } = useServicos();
   const cliente = useQueryClient();
 
   useEffect(() => {
-    let pendente = false;
     let relogio: ReturnType<typeof setTimeout> | null = null;
     const atualizar = () => {
-      if (pendente) return;
-      pendente = true;
+      if (relogio) return;
       relogio = setTimeout(() => {
-        pendente = false;
-        void cliente.invalidateQueries({ queryKey: chaves.tudoDaOperacao });
+        relogio = null;
+        void cliente.invalidateQueries({ queryKey: chaves.panoramas });
       }, intervaloMs);
     };
     let estadoAnterior = canal.estado();

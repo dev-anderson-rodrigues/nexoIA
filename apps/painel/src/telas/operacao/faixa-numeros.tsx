@@ -11,17 +11,18 @@ export function FaixaNumeros({ numeros }: { numeros: readonly Numero[] | null })
   return (
     <section
       aria-label="Números da operação"
-      className="flex gap-px overflow-x-auto border-b border-linha bg-linha [scrollbar-width:none]"
+      aria-busy={!numeros}
+      className="grid grid-cols-2 gap-px border-b border-linha bg-linha sm:grid-cols-3 xl:grid-cols-6"
     >
       {itens.map((n) => (
-        <div key={n.rotulo} className="min-w-[150px] flex-1 bg-fundo px-4 py-3">
+        <div key={n.rotulo} className="h-[84px] bg-fundo px-4 py-3">
           {numeros ? (
             <>
-              <small className="block text-xs text-suave">{n.rotulo}</small>
-              <strong className="numeros mt-0.5 block text-[22px] leading-tight font-medium">
+              <small className="block truncate text-xs text-suave">{n.rotulo}</small>
+              <strong className="numeros mt-0.5 block truncate text-[22px] leading-tight font-medium">
                 {n.valor}
               </strong>
-              <em className="text-xs text-sutil not-italic">{n.apoio}</em>
+              <em className="block truncate text-xs text-sutil not-italic">{n.apoio}</em>
             </>
           ) : (
             <>
