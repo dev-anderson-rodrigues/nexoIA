@@ -36,7 +36,9 @@ export function TelaOperacao() {
   const empresas = panorama.data ? [...panorama.data.empresas].sort((a, b) => b.ativos - a.ativos) : null;
   return (
     <>
-      <FaixaNumeros numeros={panorama.data ? numerosDoPanorama(panorama.data) : null} />
+      {!(panorama.isError && !panorama.data) && (
+        <FaixaNumeros numeros={panorama.data ? numerosDoPanorama(panorama.data) : null} />
+      )}
       <section className="mx-auto max-w-5xl px-4 py-6" aria-labelledby="titulo-empresas">
         <h1 id="titulo-empresas" className="mb-3 text-base font-semibold">
           Empresas
@@ -45,23 +47,23 @@ export function TelaOperacao() {
           <AvisoErro erro={panorama.error} aoTentar={() => void panorama.refetch()} />
         ) : (
           <div aria-busy={!empresas} className="overflow-x-auto rounded-lg border border-linha bg-painel">
-            <table className="w-full text-sm">
+            <table className="w-full table-fixed text-sm">
               <thead>
                 <tr className="text-left text-xs text-sutil">
                   <th className="px-4 py-2.5 font-medium">Empresa</th>
-                  <th className="hidden px-4 py-2.5 font-medium sm:table-cell">Ramo</th>
-                  <th className="px-4 py-2.5 font-medium">IA</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Ativos</th>
+                  <th className="hidden w-36 px-4 py-2.5 font-medium sm:table-cell">Ramo</th>
+                  <th className="w-24 px-4 py-2.5 font-medium">IA</th>
+                  <th className="w-20 px-4 py-2.5 text-right font-medium">Ativos</th>
                 </tr>
               </thead>
               <tbody>
                 {empresas
                   ? empresas.map((e) => (
                       <tr key={e.id} className="border-t border-linha">
-                        <td className="max-w-[280px] truncate px-4 py-3 font-medium" title={e.nome}>
+                        <td className="truncate px-4 py-3 font-medium" title={e.nome}>
                           {e.nome}
                         </td>
-                        <td className="hidden px-4 py-3 text-suave sm:table-cell">{e.ramo}</td>
+                        <td className="hidden truncate px-4 py-3 text-suave sm:table-cell">{e.ramo}</td>
                         <td className={e.iaLigada ? "px-4 py-3 text-menta" : "px-4 py-3 text-sutil"}>
                           {e.iaLigada ? "Ligada" : "Desligada"}
                         </td>

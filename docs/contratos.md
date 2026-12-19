@@ -153,7 +153,7 @@ Papel: operador. Schema: `configuracaoVersionada`.
 Configuração do produto, a que vale para todas as empresas, com a versão atual. A resposta tem duas partes:
 
 - `configuracao`: o que se edita e volta inteiro no `PUT`;
-- `uso`: números calculados pelo servidor, só para leitura (status de cada provedor, quantos agentes usam cada ferramenta, quantas empresas usam cada pacote). O corpo do `PUT` é estrito: mandar `uso` ou qualquer campo desconhecido devolve 422.
+- `uso`: números calculados pelo servidor, só para leitura (status de cada provedor, quantos agentes usam cada ferramenta, quantas empresas usam cada pacote). No `PUT`, o objeto de fora (`versaoBase` e `configuracao`) é estrito: mandar `uso` ou outro campo nesse nível devolve 422. Dentro de `configuracao`, campos que não existem no schema (por exemplo um `status` dentro de um provedor) são descartados na validação e nunca são gravados.
 
 Trecho com um provedor e um modelo (o exemplo completo, válido no schema, está em `configuracaoExemplo`):
 
