@@ -153,7 +153,7 @@ Papel: operador. Schema: `configuracaoVersionada`.
 Configuração do produto, a que vale para todas as empresas, com a versão atual. A resposta tem duas partes:
 
 - `configuracao`: o que se edita e volta inteiro no `PUT`;
-- `uso`: números calculados pelo servidor, só para leitura (status de cada provedor, quantos agentes usam cada ferramenta, quantas empresas usam cada pacote). O `PUT` não aceita esses campos.
+- `uso`: números calculados pelo servidor, só para leitura (status de cada provedor, quantos agentes usam cada ferramenta, quantas empresas usam cada pacote). O corpo do `PUT` é estrito: mandar `uso` ou qualquer campo desconhecido devolve 422.
 
 Trecho com um provedor e um modelo (o exemplo completo, válido no schema, está em `configuracaoExemplo`):
 
@@ -200,7 +200,7 @@ Papel: operador. Corpo: `salvarConfiguracao`. Resposta: `configuracaoVersionada`
 { "versaoBase": 14, "configuracao": { "...": "configuração inteira" } }
 ```
 
-A chave vale por usuário e por rota: o servidor guarda `(usuário, rota, chave)` com um hash do corpo e a resposta. O servidor deve, nesta ordem:
+A chave vale por usuário e por rota: o servidor guarda `(usuário, rota, chave)` com um hash do corpo e a resposta. O hash é calculado sobre o JSON do corpo serializado de forma canônica (chaves de objeto em ordem alfabética, sem espaços), para que o mesmo conteúdo em outra ordem não seja tratado como corpo diferente. O servidor deve, nesta ordem:
 
 1. Recusar com 400 `chave_ausente` se faltar `Idempotency-Key`.
 2. Procurar a chave. Se existir e já tiver resposta: mesmo hash de corpo devolve a resposta guardada, sem gravar nada; hash diferente devolve 422 `chave_reutilizada`. Se existir e ainda estiver em processamento, devolver 409 `requisicao_em_andamento`.

@@ -17,7 +17,7 @@ Abre em `http://localhost:5174`. As variáveis ficam em `apps/painel/.env` (mode
 | ---------------- | ----------------------- | ------------------------------------------------------------ |
 | `VITE_SIMULACAO` | `true` em dev, `false` no build de produção | `false` liga o painel no backend de verdade. No build de produção a simulação só liga com `true` explícito |
 | `VITE_API_URL`   | `http://localhost:3333` | Endereço do motor. O WebSocket usa o mesmo endereço com `ws` |
-| `VITE_TOKEN`     | vazio                   | Token usado contra o backend real enquanto a tela de entrada não existe |
+| `VITE_TOKEN` | vazio | Token usado contra o backend real enquanto a tela de entrada não existe. Só vale em desenvolvimento: o build de produção ignora essa variável |
 
 ## Stack
 
@@ -41,7 +41,7 @@ A regra é que tela nenhuma fala com `fetch` ou `WebSocket`. Ela usa `useServico
 - `canal`: o `CanalEventos`, com `canalWebSocket` e `canalSimulado`.
 - `simulacao`: se está em modo simulado, para a etiqueta "Dados simulados".
 
-Trocar simulação por backend real é `VITE_SIMULACAO=false` e um `VITE_TOKEN` válido. O token vai no `Authorization` das chamadas HTTP e no subprotocolo do WebSocket. Nenhuma tela muda. A tela de entrada, que vai fornecer o token de verdade, ainda não existe.
+Trocar simulação por backend real é `VITE_SIMULACAO=false` e um `VITE_TOKEN` válido. O token vai no `Authorization` das chamadas HTTP e no subprotocolo do WebSocket. Nenhuma tela muda. A tela de entrada, que vai fornecer o token de verdade, ainda não existe. Quando existir, depois de renovar o token ela precisa chamar `canal.iniciar()` de novo, porque um fechamento 4401 deixa o canal parado.
 
 ## Como os dados chegam
 

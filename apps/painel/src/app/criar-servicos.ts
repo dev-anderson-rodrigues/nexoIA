@@ -20,7 +20,7 @@ export function lerAmbiente(env: Record<string, string | boolean | undefined>): 
   return {
     urlApi: typeof env.VITE_API_URL === "string" ? env.VITE_API_URL : "http://localhost:3333",
     simulacao: typeof simulacao === "string" ? simulacao === "true" : !producao,
-    token: typeof env.VITE_TOKEN === "string" && env.VITE_TOKEN ? env.VITE_TOKEN : null,
+    token: !producao && typeof env.VITE_TOKEN === "string" && env.VITE_TOKEN ? env.VITE_TOKEN : null,
   };
 }
 

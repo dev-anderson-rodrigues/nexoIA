@@ -141,10 +141,12 @@ export const configuracaoVersionada = z.object({
   uso: usoDaConfiguracao,
 });
 
-export const salvarConfiguracao = z.object({
-  versaoBase: z.number().int().min(1),
-  configuracao: configuracaoProduto,
-});
+export const salvarConfiguracao = z
+  .object({
+    versaoBase: z.number().int().min(1),
+    configuracao: configuracaoProduto,
+  })
+  .strict();
 
 export type Provedor = z.infer<typeof provedor>;
 export type Modelo = z.infer<typeof modelo>;

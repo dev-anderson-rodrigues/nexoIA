@@ -16,4 +16,8 @@ describe("ambiente", () => {
     expect(lerAmbiente({ VITE_TOKEN: "" }).token).toBeNull();
     expect(lerAmbiente({ VITE_TOKEN: "abc" }).token).toBe("abc");
   });
+
+  it("token de desenvolvimento nunca vale no build de produção", () => {
+    expect(lerAmbiente({ PROD: true, VITE_TOKEN: "abc" }).token).toBeNull();
+  });
 });

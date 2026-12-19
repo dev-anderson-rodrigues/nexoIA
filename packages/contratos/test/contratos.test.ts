@@ -7,6 +7,7 @@ import {
   filtroAtendimentos,
   montarCaminho,
   rotas,
+  salvarConfiguracao,
   versaoMaisNova,
 } from "../src/index.js";
 import { configuracaoExemplo, empresasExemplo } from "../src/exemplos.js";
@@ -44,6 +45,15 @@ describe("configuração do produto", () => {
     const r = configuracaoProduto.safeParse(cfg);
     expect(r.success).toBe(false);
     expect(r.error?.issues.some((i) => i.path.join(".") === "modelos.2.provedorId")).toBe(true);
+  });
+
+  it("o corpo de salvar recusa o uso calculado", () => {
+    const r = salvarConfiguracao.safeParse({
+      versaoBase: 14,
+      configuracao: configuracaoExemplo.configuracao,
+      uso: configuracaoExemplo.uso,
+    });
+    expect(r.success).toBe(false);
   });
 
   it("recusa ids repetidos", () => {
