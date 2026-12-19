@@ -11,3 +11,4 @@ fis_*.json
 turbo-cache/
 .turbo/
 coverage/
+!.env.example
