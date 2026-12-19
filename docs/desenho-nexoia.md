@@ -1,6 +1,6 @@
 # nexoIA: arquitetura
 
-Atualizado em 18/12/2026.
+Atualizado em 18/12/2026. Contratos da API em `docs/contratos.md`, painel em `docs/frontend.md`.
 
 ## Visão geral
 
@@ -162,7 +162,8 @@ A configuração se divide pelo dono: tudo que é da empresa é controlado pelo 
 
 **Decidido**
 
-- Stack: Fastify com TypeScript, PostgreSQL, Redis e BullMQ; painel em React com Vite.
+- Stack: Fastify com TypeScript, PostgreSQL, Redis e BullMQ no motor; painel em React com Vite, TanStack Router e Query.
+- Painel e motor conversam só pelo que está em `packages/contratos`.
 - Entregas no Trello (quadro nexoIA), um PR por cartão na develop.
 
 **Pendências**
