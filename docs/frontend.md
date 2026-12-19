@@ -18,6 +18,7 @@ Abre em `http://localhost:5174`. As variáveis ficam em `apps/painel/.env` (mode
 | `VITE_SIMULACAO` | `true` em dev, `false` no build de produção | `false` liga o painel no backend de verdade. No build de produção a simulação só liga com `true` explícito |
 | `VITE_API_URL`   | `http://localhost:3333` | Endereço do motor. O WebSocket usa o mesmo endereço com `ws` |
 | `VITE_TOKEN` | vazio | Token usado contra o backend real enquanto a tela de entrada não existe. Só vale em desenvolvimento: o build de produção ignora essa variável |
+| `VITE_HISTORICO` | vazio | `hash` usa rotas com `#/operacao`, para hospedar o build como site estático sem regra de redirecionamento no servidor |
 
 ## Stack
 
