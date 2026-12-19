@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+@theme {
+  --color-fundo: #06090d;
+  --color-painel: #0d1218;
+  --color-painel-2: #111820;
+  --color-linha: #1c2530;
+  --color-linha-forte: #283442;
+  --color-texto: #e8edf2;
+  --color-suave: #8b97a5;
+  --color-sutil: #7d8996;
+  --color-topo: #0b1016;
+  --color-ativo: #151d26;
+  --color-lima-forte: #d2fa72;
+  --color-sobre-lima: #10160a;
+  --color-lima: #c4f25a;
+  --color-ciano: #46d7e6;
+  --color-ambar: #ffb547;
+  --color-coral: #ff6f5e;
+  --color-azul: #5b95ff;
+  --color-menta: #5ef2b0;
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  html {
+    background: var(--color-fundo);
+  }
+  body {
+    background: var(--color-fundo);
+    color: var(--color-texto);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+  * {
+    min-width: 0;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-lima);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+@utility numeros {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

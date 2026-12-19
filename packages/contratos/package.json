@@ -1,0 +1,33 @@
+{
+  "name": "@nexoia/contratos",
+  "version": "0.1.0",
+  "description": "Contratos da API e dos eventos em tempo real do nexoIA, compartilhados entre painel e motor",
+  "type": "module",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./exemplos": {
+      "source": "./src/exemplos.ts",
+      "types": "./dist/exemplos.d.ts",
+      "default": "./dist/exemplos.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "tipos": "tsc --noEmit",
+    "lint": "eslint src test",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0"
+  }
+}

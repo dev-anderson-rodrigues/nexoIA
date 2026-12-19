@@ -6,6 +6,7 @@
     "node": ">=22"
   },
   "scripts": {
+    "dev": "turbo run dev --filter=@nexoia/painel",
     "build": "turbo run build",
     "lint": "turbo run lint",
     "tipos": "turbo run tipos",
@@ -16,6 +17,7 @@
   "devDependencies": {
     "@eslint/js": "^9.0.0",
     "eslint": "^9.0.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "prettier": "^3.0.0",
     "turbo": "^2.0.0",
     "typescript": "^5.6.0",
